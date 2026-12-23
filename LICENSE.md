@@ -1,3 +1,11 @@
+Required Notice: Copyright 2026 the author of Fukutsu
+
+Required Notice: You may use, modify and share Fukutsu for noncommercial purposes only. Selling it, or putting advertising in it or in anything based on it, is a commercial purpose and is not permitted.
+
+The full terms are the PolyForm Noncommercial License 1.0.0, unchanged, below.
+
+---
+
 # PolyForm Noncommercial License 1.0.0
 
 <https://polyformproject.org/licenses/noncommercial/1.0.0>

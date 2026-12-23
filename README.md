@@ -65,4 +65,4 @@ There is no account and the app makes no network requests. Everything is kept in
 
 ## License
 
-Free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Two icons are from Material UI, under the MIT License; see [NOTICE.md](NOTICE.md).
+You may use, modify and share Fukutsu, but not sell it or put ads in it. The terms are the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Two icons are from Material UI, under the MIT License; see [NOTICE.md](NOTICE.md).
