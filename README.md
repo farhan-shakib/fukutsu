@@ -1,0 +1,68 @@
+<img src="docs/icon.png" width="88" alt="">
+
+# Fukutsu
+
+不屈, *unbending*. A daily habit grid for macOS.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/home-dark.png">
+  <img src="docs/home-light.png" alt="The Home page: tasks in rows, days in columns, grouped into Morning, Work and Evening.">
+</picture>
+
+Tasks are rows and days are columns. Click a cell to mark it done, click again to skip that day. Tasks that are counted, such as pages or kilometres, take a number and a target instead.
+
+A task can be due every day, on chosen weekdays, or a number of times a week. Skipped days, and days paused for travel, illness or rest, don't break a streak.
+
+## Timetable
+
+Give a task a time range and it takes its place in the day. Blocks can be dragged to move or resize them, and doing so never changes the order on Home.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/timetable-dark.png">
+  <img src="docs/timetable-light.png" alt="The Timetable page: one day drawn as blocks of time.">
+</picture>
+
+## Looking back
+
+Every task has a year of its own. Stats, a weekly review and short insights cover the rest: what is holding, what is slipping, and which days go best.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/year-dark.png">
+  <img src="docs/year-light.png" alt="The Year page: one square per day for each task.">
+</picture>
+
+## Hijri and Gregorian dates
+
+Show either calendar, or both with one as the main date. Hijri dates are calculated on the Mac from the Umm al-Qura calendar and can be shifted by up to three days to match a local moon sighting.
+
+## Also
+
+- Today's tasks in the menu bar, ready to tick off
+- Reminders, one-off tasks and notes on any day
+- A dated backup each day the app is used, in a folder you choose
+- Light and dark appearance
+
+## Install
+
+Download the disk image from [Releases](../../releases/latest), open it, and drag Fukutsu to Applications. It needs an Apple silicon Mac with macOS 14 or later.
+
+The app isn't notarized by Apple, so macOS blocks it the first time. To allow it, open System Settings > Privacy & Security and choose Open Anyway.
+
+## Build
+
+Requires Apple's Command Line Tools. Xcode isn't needed.
+
+```sh
+./build.sh
+open build/Fukutsu.app
+```
+
+The script also runs the tests, and stops if one fails. `./dmg.sh` makes the disk image.
+
+## Data
+
+There is no account and the app makes no network requests. Everything is kept in one readable file, `~/Library/Application Support/ToDoGrid/data.json`.
+
+## License
+
+Free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Two icons are from Material UI, under the MIT License; see [NOTICE.md](NOTICE.md).
