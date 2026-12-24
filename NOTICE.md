@@ -6,7 +6,7 @@ Fukutsu is offered under the [PolyForm Noncommercial License 1.0.0](LICENSE.md).
 
 ## Material UI
 
-The tick and snowflake icons are from [Material UI](https://github.com/mui/material-ui), under this license:
+The snowflake icon is from [Material UI](https://github.com/mui/material-ui), under this license:
 
     MIT License
 
