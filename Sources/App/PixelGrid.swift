@@ -11,8 +11,11 @@ final class PixelGrid {
     private var glowing = Set<Int>()
     /// The row of the soil, and half the pot's width: the part that can be picked up.
     var soil = 0, half = 0
+    /// Everything drawn from now on goes this many rows higher.
+    var lift = 0
 
-    func set(_ x: Int, _ y: Int, _ color: UInt32) {
+    func set(_ x: Int, _ row: Int, _ color: UInt32) {
+        let y = row + lift
         guard 0..<Self.width ~= x, 0..<Self.height ~= y else { return }
         pixels[y * Self.width + x] = color
     }

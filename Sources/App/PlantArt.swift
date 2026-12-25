@@ -9,14 +9,17 @@ struct PlantPicture {
     /// The pot by itself, which can be picked up, and where it is in the picture, from the ground up.
     var pot: CGImage?
     var potFrame: CGRect
-    /// How far it reaches to either side of the middle, and up.
-    var half: Int, top: Int
+    /// How far it reaches to the left and right of the middle, and up.
+    var sides: ClosedRange<Int>, top: Int
     var soil: Int
 }
 
 /// Draws the plants. The same moment always gives the same picture.
 @MainActor
 enum PlantArt {
+    /// Half the length of the pergola's path, and how high the cat walks on it.
+    nonisolated static let pathHalf = 58, pathRow = 5
+
     /// The way they come down when a day is finished, or the plant is in full bloom.
     static func petals(_ p: Plant) -> [UInt32] {
         switch p {
@@ -47,12 +50,12 @@ enum PlantArt {
         let step = part >= 1 ? 100 : min(99, max(0, Int(part * 100))), dark = night && step == 100, key = "\(p.rawValue) \(step) \(dark) \(shut)"
         if let k = kept[key] { return k }
         let (back, front) = grids(p, Double(step) / 100, night: dark, shut: shut)
-        let b = front.bounds, m = PixelGrid.middle, h = PixelGrid.height
+        let b = front.bounds, far = back?.bounds.x ?? b.x, m = PixelGrid.middle, h = PixelGrid.height
         let image = front.image(halo: p == .glowshroom ? 0x7dff8c : 0xcfdcff)
         let pot = CGRect(x: m - front.half, y: 0, width: front.half * 2 + 1, height: front.soil + 1)
         let out = PlantPicture(
             back: back?.image(), front: image, pot: front.image(halo: nil)?.cropping(to: CGRect(x: pot.minX, y: CGFloat(h) - pot.maxY, width: pot.width, height: pot.height)),
-            potFrame: pot, half: max(m - b.x.lowerBound, b.x.upperBound - m), top: b.y.upperBound, soil: front.soil)
+            potFrame: pot, sides: min(b.x.lowerBound, far.lowerBound) - m...max(b.x.upperBound, far.upperBound) - m, top: b.y.upperBound, soil: front.soil)
         kept[key] = out
         return out
     }
@@ -65,7 +68,7 @@ enum PlantArt {
         if let s = small[key] { return s }
         let (back, front) = grids(p, part, night: false, shut: false), full = picture(p, 1)
         let image = front.image(behind: back)?.cropping(
-            to: CGRect(x: PixelGrid.middle - full.half, y: PixelGrid.height - 1 - full.top, width: full.half * 2 + 1, height: full.top + 1))
+            to: CGRect(x: PixelGrid.middle + full.sides.lowerBound, y: PixelGrid.height - 1 - full.top, width: full.sides.count, height: full.top + 1))
         small[key] = image
         return image
     }
@@ -604,44 +607,66 @@ private func krishnochura(_ g: Double) -> Grid {
             }
         }
     }
+    // It leans far out to the left. No two branches end at the same height.
     // 1 far away
-    limb([(5, 14), (8, 28), (20, 40), (24, 50)], 4, 1, far)
-    limb([(4, 16), (-6, 32), (-15, 42), (-18, 50)], 4, 1, far)
-    for (i, q) in [(-27.0, 43.0, 9.0), (-12, 46, 10), (4, 47, 10), (20, 47, 10), (33, 42, 8), (-20, 53, 8), (-3, 56, 9), (13, 57, 9), (28, 53, 8)].enumerated() {
+    limb([(8, 14), (4, 30), (-6, 40), (-14, 52), (-17, 60)], 4, 1, far)
+    limb([(9, 14), (14, 28), (12, 40), (14, 50)], 3.4, 1, far)
+    for (i, q) in [(-37.0, 43.0, 9.0), (-25, 50, 10), (-12, 47, 9), (-19, 61, 9), (-5, 57, 9), (2, 44, 8), (12, 51, 9), (22, 40, 7)].enumerated() {
         spray(q.0, q.1, q.2, 0, i * 7 + 3)
     }
     // 2 the middle
-    limb([(5, 14), (6, 25), (1, 37), (-5, 47), (-7, 56)], 4.6, 1.2, bark)
-    limb([(6, 25), (12, 37), (11, 48), (15, 57)], 3.4, 1.1, bark)
-    limb([(-9, 28), (-19, 39), (-31, 46), (-37, 48)], 2.8, 1, bark)
-    limb([(17, 27), (27, 38), (36, 47)], 2.8, 1, bark)
-    for (i, q) in [(-38.0, 48.0, 8.0), (-28, 53, 8), (-9, 60, 9), (3, 63, 8), (17, 61, 9), (29, 57, 7), (38, 49, 8), (-17, 58, 7)].enumerated() {
+    limb([(7, 14), (0, 26), (-9, 36), (-11, 50), (-9, 64)], 4.8, 1.2, bark)
+    limb([(-16, 26), (-26, 37), (-30, 47), (-37, 52)], 3, 1, bark)
+    limb([(3, 22), (7, 35), (3, 47), (7, 54)], 2.8, 1, bark)
+    for (i, q) in [(-48.0, 42.0, 7.0), (-38, 53, 9), (-27, 58, 7), (-9, 68, 9), (-19, 66, 6), (1, 62, 7), (8, 57, 8), (18, 49, 6)].enumerated() {
         spray(q.0, q.1, q.2, 1, i * 7 + 101)
     }
-    // 3 up close: the crooked trunk and its long arms
-    for (x, w) in [(-7.0, 2.6), (-3, 3), (12, 2.6), (8, 3)] { a.limb((m + x * k, s), (m + 4 * k, s + 6 * k), w * k, 3 * k, bark) }
-    limb([(4, 0), (2, 6), (5, 12), (4, 18)], 8, 5.6, bark)
-    limb([(4, 15), (-3, 23), (-11, 29), (-22, 32), (-31, 37), (-43, 37)], 5.2, 1.1, bark)
-    limb([(4, 16), (12, 23), (20, 28), (30, 32), (42, 38)], 4.6, 1.1, bark)
-    limb([(-11, 29), (-16, 37), (-14, 44)], 2.4, 1, bark)
-    limb([(20, 28), (22, 36), (19, 43)], 2.4, 1, bark)
-    for (i, q) in [(-46.0, 38.0, 8.0), (-34, 38, 8), (-22, 44, 8), (-10, 50, 8), (6, 53, 8), (21, 48, 8), (33, 40, 8), (45, 39, 8)].enumerated() {
+    // 3 up close: the leaning trunk, one long low arm and a short one
+    for (x, w) in [(-6.0, 2.6), (-2, 3), (14, 2.6), (10, 3)] { a.limb((m + x * k, s), (m + 6 * k, s + 6 * k), w * k, 3 * k, bark) }
+    limb([(6, 0), (5, 6), (9, 12), (6, 18)], 8, 5.6, bark)
+    limb([(7, 15), (-2, 21), (-14, 24), (-26, 29), (-37, 29), (-51, 25)], 5.4, 1.1, bark)
+    limb([(8, 15), (16, 21), (21, 29), (29, 33)], 4, 1.1, bark)
+    limb([(-14, 24), (-20, 33), (-19, 42)], 2.4, 1, bark)
+    limb([(-37, 29), (-42, 35), (-44, 37)], 1.8, 1, bark)
+    for (i, q) in [(-55.0, 25.0, 8.0), (-44, 36, 7), (-34, 34, 6), (-28, 44, 8), (-17, 43, 7), (-6, 52, 7), (6, 46, 6), (23, 34, 6), (32, 32, 7)].enumerated() {
         spray(q.0, q.1, q.2, 2, i * 7 + 211)
     }
     if g >= 1 {
-        for x in [-41, -33, -27, -22, -18, 19, 25, 31, 36, 44] {
+        for x in [-56, -49, -44, -36, -31, -26, -19, 21, 27, 34] {
             a.set(mid + x, 0, 0xd63a1a)
             a.set(mid + x + 1, 0, 0xf4512a)
         }
-        for x in [-11, -8, 10, 13] { a.set(mid + x, a.soil + 1, 0xf4512a) }
+        for x in [-11, -8, -4, 13] { a.set(mid + x, a.soil + 1, 0xf4512a) }
     }
     return a
+}
+
+/// Slabs laid from both ends, meeting in the middle when both are 1. Further rows are narrower, as they are further away.
+private func path(_ b: Grid, left: Double, right: Double) {
+    let stone: [C] = [0x8f979c, 0x9ea6aa, 0x838b91, 0xaab1b4], joint: C = 0x666d73, half = Double(PlantArt.pathHalf)
+    func laid(_ x: Int) -> Bool { x < 0 ? Double(-x) >= half * (1 - left) : right > 0 && Double(x) >= half * (1 - right) }
+    for y in 0...9 {
+        let wide = half - Double(y) * 0.7 - noise(y, 0, 31) * 1.5, course = y <= 3 ? 0 : y <= 6 ? 1 : 2, size = [15, 13, 11][course]
+        for x in -Int(wide)...Int(wide) where laid(x) {
+            let along = x + 200 + [0, 6, 3][course], slab = along / size
+            let c = y == 0 ? 0x798187 : y == 3 || y == 6 || along % size == 0 ? joint : stone[Int(noise(slab, course, 5) * 4)]
+            b.set(mid + x, y, y > 0 && c != joint && noise(x, y, 9) > 0.93 ? 0x767e84 : c)
+        }
+    }
+    // A little grass where it ends, and between the slabs.
+    for (x, y) in [(-57, 1), (-55, 3), (-54, 6), (-31, 3), (-9, 6), (14, 3), (30, 6), (54, 6), (55, 3), (57, 1)] where laid(x) {
+        b.set(mid + x, y, gD)
+        b.set(mid + x + 1, y, gM)
+        b.set(mid + x, y + 1, gL)
+    }
 }
 
 /// Back and front, so that the cat can walk between them.
 private func pergola(_ g: Double) -> (Grid, Grid) {
     let b = Grid(), a = Grid(), m = Double(mid)
-    (a.soil, b.soil) = (0, 0)
+    path(b, left: 0.45 + 0.55 * ramp(g, 0, 0.3), right: g < 0.1 ? 0 : 0.45 + 0.55 * ramp(g, 0, 0.3))
+    // It stands on the path, the near side closer to its edge.
+    (a.lift, b.lift) = (3, 3)
     let near: [C] = [0x55674f, 0x7b8f73, 0x9fb196], far: [C] = [0x3c4a39, 0x4f604a, 0x62755c], bark: [C] = [0x4a3b33, 0x6b574a, 0x8d7664],
         leaf: [C] = [0x4c7d34, 0x6fa344, 0x9cc95e]
     func post(_ G: Grid, _ x: Int, _ y0: Int, _ h: Int, _ w: Int, _ c: [C]) {
@@ -651,7 +676,7 @@ private func pergola(_ g: Double) -> (Grid, Grid) {
             G.set(mid + x + i, y0 + 1, c[1])
         }
     }
-    a.soil = 6
+    a.soil = 9
     a.half = 48
     let two = g >= 0.1, all = g >= 0.3
     if all {
@@ -759,8 +784,8 @@ private func pergola(_ g: Double) -> (Grid, Grid) {
     }
     if full {
         for x in [-33, -27, -14, -9, 8, 15, 27, 33] {
-            a.set(mid + x, 0, 0xbfa8f4)
-            a.set(mid + x + 1, 0, 0x9a7ee2)
+            b.set(mid + x, abs(x) % 5 - 2, 0xbfa8f4)
+            b.set(mid + x + 1, abs(x) % 5 - 2, 0x9a7ee2)
         }
     }
     return (b, a)

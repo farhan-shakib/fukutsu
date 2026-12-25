@@ -108,6 +108,12 @@ final class PlantWindow {
     var reach: CGFloat { (picture?.potFrame.width ?? 0) / 2 * Self.scale }
     /// The cat walks through it instead of past it.
     var isArch: Bool { shown?.plant == .wisteria }
+    /// How far above the floor the cat stands at `at`: the pergola's path runs a little behind its edge.
+    func rise(at: CGFloat) -> CGFloat {
+        guard isArch, let standing, shown?.part ?? 0 >= 0.3 else { return 0 }
+        let inside = CGFloat(PlantArt.pathHalf) - abs(at - standing) / Self.scale
+        return (min(CGFloat(PlantArt.pathRow), max(0, inside / 2))).rounded() * Self.scale
+    }
     var hasFish: Bool { shown?.plant == .waterLily && (shown?.part ?? 0) >= 0.3 }
     var isTrap: Bool { shown?.plant == .flytrap && shown?.part == 1 }
 
@@ -176,8 +182,8 @@ final class PlantWindow {
     private func place() {
         guard let f = screen, let shown, let picture else { return }
         // Room for the grown plant, so that it doesn't move over as it grows.
-        let half = (CGFloat(PlantArt.picture(shown.plant, 1).half) + 0.5) * Self.scale
-        x = min(f.maxX - half, max(f.minX + half, x)).rounded()
+        let sides = PlantArt.picture(shown.plant, 1).sides
+        x = min(f.maxX - (CGFloat(sides.upperBound) + 0.5) * Self.scale, max(f.minX - (CGFloat(sides.lowerBound) - 0.5) * Self.scale, x)).rounded()
         // The middle pixel is half a pixel right of the picture's middle.
         let left = x - (CGFloat(PixelGrid.middle) + 0.5) * Self.scale
         for p in [front, back] { p?.setFrameOrigin(NSPoint(x: left, y: f.minY)) }
@@ -232,8 +238,8 @@ final class PlantWindow {
         layer.backgroundColor = PixelGrid.color(PlantArt.petals(shown.plant).randomElement()!)
         layer.frame = CGRect(x: 0, y: 0, width: Self.scale * 2, height: Self.scale)
         frontView.layer?.addSublayer(layer)
-        let half = Double(picture.half) * 0.8, soil = Double(picture.soil), high = Double(picture.top) - soil
-        petals.append(Petal(layer: layer, x: Double(PixelGrid.middle) + .random(in: -half...half), y: soil + high * .random(in: 0.5...0.9)))
+        let left = Double(picture.sides.lowerBound) * 0.8, right = Double(picture.sides.upperBound) * 0.8, soil = Double(picture.soil), high = Double(picture.top) - soil
+        petals.append(Petal(layer: layer, x: Double(PixelGrid.middle) + .random(in: left...right), y: soil + high * .random(in: 0.5...0.9)))
         move()
         guard falling == nil else { return }
         let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.fall() } }
