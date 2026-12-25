@@ -93,6 +93,7 @@ struct GridView: View {
             .padding(.top, 44).padding(.bottom, 20)
             HStack(spacing: 0) {
                 Color.clear.frame(width: nameWidth, height: 1)
+                    .overlay(alignment: .leading) { if only == nil { PlantRing() } }
                 ForEach(days, id: \.self) { d in
                     let isToday = d == store.today
                     DayHeader(day: d, isToday: isToday) { editing = .pause(d) }.frame(width: cell)

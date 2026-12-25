@@ -57,11 +57,11 @@ enum PlantArt {
 
     private static var small: [String: CGImage] = [:]
 
-    /// All of it in one picture, cut to the space the grown plant needs.
-    static func thumbnail(_ p: Plant, _ part: Double) -> CGImage? {
-        let key = "\(p.rawValue) \(Int(part * 100))"
+    /// All of it in one picture, cut to the space the grown plant needs, or `tight` around it as it is now.
+    static func thumbnail(_ p: Plant, _ part: Double, tight: Bool = false) -> CGImage? {
+        let key = "\(p.rawValue) \(Int(part * 100)) \(tight)"
         if let s = small[key] { return s }
-        let front = grid(p, part, night: false, shut: false), full = picture(p, 1)
+        let front = grid(p, Double(Int(part * 100)) / 100, night: false, shut: false), full = picture(p, tight ? part : 1)
         let image = front.image()?.cropping(
             to: CGRect(x: PixelGrid.middle + full.sides.lowerBound, y: PixelGrid.height - 1 - full.top, width: full.sides.count, height: full.top + 1))
         small[key] = image
