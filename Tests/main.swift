@@ -258,6 +258,7 @@ func garden(_ p: Plant, since: String = today, _ tasks: [TaskItem], _ change: (i
 }
 func total(_ d: AppData, _ p: Plant) -> Double { d.garden[p].total }
 check(Plant.garden.count == 12 && Plant.exotic.count == 5 && Plant.garden.map(\.days) == Plant.garden.map(\.days).sorted(), "seventeen plants, small to big")
+check(Plant.exotic.map(\.days) == Plant.exotic.map(\.days).sorted() && Plant.allCases.map(\.days).max() == 150, "no plant takes longer than 150 days")
 check(GardenPlan.worth(cat([task(), task()]), on: today, today: today) == 0 && GardenPlan.worth(cat([task(), ticked]), on: today, today: today) == 0.5
     && GardenPlan.worth(cat([ticked]), on: today, today: today) == 2, "today grows task by task, and a finished day counts twice")
 check(GardenPlan.worth(cat([task(), task(.check, [yesterday: 1])]), on: yesterday, today: today) == 1, "a day with something finished counts once")

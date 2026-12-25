@@ -41,16 +41,16 @@ enum Plant: String, CaseIterable {
         case .hyacinth: 20
         case .paperwhite: 30
         case .marigold: 50
-        case .sunflower: 80
-        case .chrysanthemum: 120
-        case .wisteria: 150
-        case .cherry: 180
-        case .krishnochura: 210
+        case .sunflower: 65
+        case .chrysanthemum: 90
+        case .wisteria: 105
+        case .cherry: 120
+        case .krishnochura: 150
         case .glowshroom: 2
         case .spiderLily: 10
         case .flytrap: 40
-        case .waterLily: 100
-        case .queen: 200
+        case .waterLily: 80
+        case .queen: 135
         }
     }
 }
