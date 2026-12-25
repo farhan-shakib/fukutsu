@@ -10,9 +10,15 @@ struct PlantRing: View {
     var body: some View {
         let garden = store.data.garden
         if let plant = garden.plant {
-            let part = garden.part(plant), bloomed = garden[plant].bloomed
+            // The stage picked under Debug comes first, as for the plant on the screen.
+            let stage = store.stage, part = stage?.part ?? garden.part(plant)
+            let bloomed = stage == nil ? garden[plant].bloomed : part >= 1 ? garden[plant].bloomed ?? store.today : nil
+            let count = stage == nil ? garden.count(plant) : Int(part * Double(plant.days))
             HStack(spacing: 13) {
-                picture(plant, part).frame(width: size, height: size)
+                TimelineView(.everyMinute) { now in
+                    picture(plant, part, night: stage.map { $0 == .night } ?? GardenPlan.isNight(TimeRange.minutes(now.date)))
+                }
+                .frame(width: size, height: size)
                     .background(Circle().strokeBorder(Color.ink.opacity(0.1), lineWidth: line))
                     .overlay(Circle().inset(by: line / 2).trim(from: 0, to: part)
                         .stroke(TaskColor.green.shade, style: StrokeStyle(lineWidth: line, lineCap: .round))
@@ -20,7 +26,7 @@ struct PlantRing: View {
                     .animation(.easeOut(duration: 0.4), value: part)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(plant.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.ink)
-                    Text(bloomed.map { "Bloomed \(store.data.settings.dayMonth($0).main)" } ?? "\(garden.count(plant))/\(plant.days)")
+                    Text(bloomed.map { "Bloomed \(store.data.settings.dayMonth($0).main)" } ?? "\(count)/\(plant.days)")
                         .font(.system(size: 13)).monospacedDigit().foregroundStyle(Color.quiet)
                 }
                 .lineLimit(1)
@@ -28,12 +34,12 @@ struct PlantRing: View {
             // A little up, clear of the line below. It never makes the page move.
             .frame(height: 40).offset(y: -4)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(plant.name + (bloomed != nil ? ", in full bloom" : ", \(garden.count(plant)) of \(plant.days) days"))
+            .accessibilityLabel(plant.name + (bloomed != nil ? ", in full bloom" : ", \(count) of \(plant.days) days"))
         }
     }
 
-    @ViewBuilder private func picture(_ plant: Plant, _ part: Double) -> some View {
-        if let image = PlantArt.thumbnail(plant, part, tight: true) {
+    @ViewBuilder private func picture(_ plant: Plant, _ part: Double, night: Bool) -> some View {
+        if let image = PlantArt.thumbnail(plant, part, tight: true, night: night) {
             // As large as the ring allows, corners included.
             let w = CGFloat(image.width), h = CGFloat(image.height), scale = min(2, (size - line * 2 - 3) / hypot(w, h))
             Image(decorative: image, scale: 1).interpolation(scale < 1 ? .high : .none).resizable().frame(width: w * scale, height: h * scale)
