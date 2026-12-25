@@ -84,7 +84,7 @@ final class Sign {
         for (y, row) in rows.enumerated() {
             for (x, letter) in row.enumerated() {
                 guard let v = colors[letter] else { continue }
-                c.setFillColor(TreeArt.color(v))
+                c.setFillColor(PixelGrid.color(v))
                 c.fill(CGRect(x: x, y: rows.count - 1 - y, width: 1, height: 1))
             }
         }

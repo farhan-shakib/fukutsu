@@ -69,8 +69,8 @@ final class Cat {
         var speed = 8.0
         /// Where to go instead of staying `seconds` in place.
         var to: CGFloat?
-        /// Behind the tree instead of in front of it.
-        var behind = false
+        /// Behind the plant or in front of it. nil is in front, or through the pergola.
+        var behind: Bool?
         /// With an exclamation mark above its head.
         var alert = false
         var first: (() -> Void)?
@@ -89,7 +89,7 @@ final class Cat {
     private static let hangSize = CGSize(width: CatClip.hangSize.width * scale, height: CatClip.hangSize.height * scale)
 
     private unowned let store: Store
-    private let tree: Tree
+    private let plant: PlantWindow
     private var watch: Set<AnyCancellable> = []
     private var clock: Timer?
 
@@ -126,8 +126,11 @@ final class Cat {
     private var sway: CGFloat = 0
     private var swaying: CGFloat = 0
     private var played: Play?
-    /// How many things it still does before the next nap under the tree.
+    /// How many things it still does before the next nap beside the plant.
     private var playful = 0
+    /// The flytrap closes at the next pass, without leaving it to chance.
+    private var surely = false
+    private var tried = 0
 
     private var mood: CatPlan.Mood?
     private var done: Int?
@@ -135,9 +138,9 @@ final class Cat {
     private var later: [UUID: Int] = [:]
     private var day = ""
 
-    init(store: Store, tree: Tree) {
+    init(store: Store, plant: PlantWindow) {
         self.store = store
-        self.tree = tree
+        self.plant = plant
         // The published value arrives before the change itself, so look on the next turn.
         store.objectWillChange.receive(on: RunLoop.main).sink { [weak self] in self?.look() }.store(in: &watch)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
@@ -146,6 +149,7 @@ final class Cat {
         c.tolerance = 5
         RunLoop.main.add(c, forMode: .common)
         clock = c
+        plant.onBloom = { [weak self] in self?.admire() }
         look()
     }
 
@@ -183,13 +187,8 @@ final class Cat {
         case .finished:
             guard before != nil, let area else { return act([]) }
             let up = (before == .asleep ? [.once(.stretch)] : []) + [hop()]
-            if let tree = treeSpot {
-                // Around it twice, behind the trunk and back in front, then a nap.
-                let sides = [max(area.lowerBound, tree - 120), min(area.upperBound, tree + 120)]
-                let (near, far) = spot.x < tree ? (sides[0], sides[1]) : (sides[1], sides[0])
-                var back = go(.run, far)
-                back.behind = true
-                act(up + [go(.run, near), back, go(.run, near), back, go(.run, near), hop()] + nap(tree))
+            if let at = plantSpot {
+                act(up + laps(at) + nap(at))
                 playful = 3
             } else {
                 // A lap to the far side and back towards the middle.
@@ -198,6 +197,65 @@ final class Cat {
             }
             busy = true
         }
+    }
+
+    /// Around the plant twice, behind it and back in front.
+    private func laps(_ at: CGFloat) -> [Step] {
+        guard let area else { return [] }
+        let far = max(120, plant.reach + 60), sides = [max(area.lowerBound, at - far), min(area.upperBound, at + far)]
+        let (near, other) = spot.x < at ? (sides[0], sides[1]) : (sides[1], sides[0])
+        var back = go(.run, other), front = go(.run, near)
+        (back.behind, front.behind) = (true, false)
+        return [front, back, front, back, front, hop()]
+    }
+
+    /// The plant is in full bloom.
+    private func admire() {
+        guard panel != nil, !held, !busy, item == nil, let at = plantSpot else { return }
+        act((mood == .asleep ? [.once(.stretch)] : []) + [hop()] + laps(at))
+        busy = true
+    }
+
+    /// The flytrap closed right beside it.
+    private func startle() {
+        surely = false
+        act([hop(.alert), away(.run, 250...450), .hold(.sit, 2...3)])
+        busy = true
+    }
+
+    /// Sits down in front of the bowl and follows the fish.
+    private func watchFish(_ at: CGFloat) -> [Step] {
+        let beside = plant.reach + 38, left = spot.x < at
+        var stare = Step.hold(.sit, 5...9)
+        stare.first = { [weak self] in self?.facesLeft = !left }
+        return [go(.walk, at + (left ? -beside : beside)), stare, .once(.meow, times: 2, speed: 6), .hold(.sit, 3...6)]
+    }
+
+    /// From one side of it to the other.
+    private func cross(_ at: CGFloat) -> [Step] {
+        let far = plant.reach + 60, left = spot.x < at
+        return [go(.walk, at + (left ? -far : far)), go(.walk, at + (left ? far : -far)), .hold(.sit, 1.5...3)]
+    }
+
+    /// For trying out: one thing after the other that it can do with the plant that is out.
+    func playNext() -> String {
+        guard panel != nil else { return "The cat is off." }
+        guard !held else { return "You're holding the cat." }
+        var all: [(String, () -> [Step])] = []
+        if let at = plantSpot {
+            if plant.isTrap { all.append(("Walks past the flytrap, which snaps.", { [weak self] in self?.surely = true; return self?.cross(at) ?? [] })) }
+            if plant.hasFish { all.append(("Watches the goldfish.", { [weak self] in self?.watchFish(at) ?? [] })) }
+            if plant.isArch { all.append(("Walks through the pergola.", { [weak self] in self?.cross(at) ?? [] })) }
+            all.append(("Runs around the plant twice.", { [weak self] in self?.laps(at) ?? [] }))
+            all.append(("Naps by the plant.", { [weak self] in self?.nap(at, 8...8) ?? [] }))
+        }
+        all.append(("Jumps for joy.", { [weak self] in self.map { [$0.hop(), $0.hop()] } ?? [] }))
+        let next = all[tried % all.count]
+        tried += 1
+        surely = false
+        act((mood == .asleep ? [.once(.stretch)] : []) + next.1())
+        busy = true
+        return next.0
     }
 
     /// For a finished task. Several in a row are one celebration.
@@ -219,12 +277,13 @@ final class Cat {
         busy = true
     }
 
-    /// A jump on the spot, with a heart.
-    private func hop() -> Step {
+    /// A jump on the spot, with a heart or an exclamation mark.
+    private func hop(_ kind: Sign.Kind = .heart) -> Step {
         var s = Step(clip: .idle, seconds: 0.15, speed: 0)
+        s.alert = kind == .alert
         s.first = { [weak self] in
             guard let self else { return }
-            sign.show(.heart)
+            if kind == .heart { sign.show(.heart) }
             guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return place() }
             leaping = true
             fall = -470
@@ -234,14 +293,14 @@ final class Cat {
         return s
     }
 
-    /// The tree, if it stands where the cat can walk.
-    private var treeSpot: CGFloat? { tree.standing.flatMap { x in area.flatMap { $0.contains(x) ? x : nil } } }
+    /// The plant, if it stands where the cat can walk.
+    private var plantSpot: CGFloat? { plant.standing.flatMap { x in area.flatMap { $0.contains(x) ? x : nil } } }
 
-    /// Beside the pot, on the side with more room.
-    private func nap(_ tree: CGFloat) -> [Step] {
+    /// Beside the pot, on the side with more room, or between the pillars of the pergola.
+    private func nap(_ at: CGFloat, _ seconds: ClosedRange<Double> = 60...180) -> [Step] {
         guard let area else { return [] }
-        let left = tree - area.lowerBound > area.upperBound - tree
-        return [go(.walk, tree + (left ? -78 : 78)), .once(.lieDown), .hold(.sleep, 60...180), .once(.stretch)]
+        let left = at - area.lowerBound > area.upperBound - at, beside = plant.isArch ? 54 : plant.reach + 42
+        return [go(.walk, at + (left ? -beside : beside)), .once(.lieDown), .hold(.sleep, seconds), .once(.stretch)]
     }
 
     private func bringUp(_ next: Timetable.Item, asleep: Bool) {
@@ -265,19 +324,19 @@ final class Cat {
         switch mood ?? .asleep {
         case .asleep: return [.hold(.sleep, 600...900)]
         case .finished:
-            guard let tree = treeSpot, playful == 0 else { playful = max(0, playful - 1); return play() }
+            guard let at = plantSpot, playful == 0 else { playful = max(0, playful - 1); return play() }
             playful = 3
-            return nap(tree)
+            return nap(at)
         case .awake: return play()
         }
     }
 
-    private enum Play: CaseIterable { case stroll, wander, dash, wash, scratch, stretch, look, lounge }
+    private enum Play: CaseIterable { case stroll, wander, dash, wash, scratch, stretch, look, lounge, fish }
 
     /// Awake he is always up to something: short pauses, never the same thing twice in a row.
     private func play() -> [Step] {
         let often: [Play] = [.stroll, .stroll, .stroll, .wander, .wander, .dash, .dash, .wash, .wash, .stretch, .look, .lounge]
-            + (CatClip.itch.frames(cat).isEmpty ? [] : [.scratch])
+            + (CatClip.itch.frames(cat).isEmpty ? [] : [.scratch]) + (plant.hasFish && plantSpot != nil ? [.fish, .fish] : [])
         let next = often.filter { $0 != played }.randomElement() ?? .stroll
         played = next
         let pause = Step.hold(.sit, 1.5...4)
@@ -290,6 +349,7 @@ final class Cat {
         case .stretch: return [.once(.stretch), .once(.idle)]
         case .look: return [.once(.idle, times: 2), .once(.meow, speed: 6), pause]
         case .lounge: return [.once(.lieDown), .hold(.rest, 5...12), .once(.stretch)]
+        case .fish: return plantSpot.map(watchFish) ?? [pause]
         }
     }
 
@@ -354,8 +414,10 @@ final class Cat {
             // With Reduce Motion on, it is simply there.
             let there = abs(left) <= max(stride, 0.5) || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             if abs(left) > 0.5 { facesLeft = left < 0 }
+            let was = spot.x
             spot.x = there ? to : spot.x + (left < 0 ? -stride : stride)
             place()
+            if let at = plant.standing, (was < at) != (spot.x < at), surely || (!busy && item == nil), plant.snap(surely: surely) { return startle() }
             if there { return finish(step) }
             if !frames.isEmpty { view.show(frames[Int(age * step.speed) % frames.count], flipped: facesLeft) }
             return book(1.0 / 30)
@@ -369,8 +431,7 @@ final class Cat {
 
     private func begin(_ step: Step) {
         started = true
-        // The tree is one level below the cat.
-        let level = NSWindow.Level(NSWindow.Level.floating.rawValue - (step.behind ? 2 : 0))
+        let level = step.behind ?? plant.isArch ? NSWindow.Level.catBehind : .cat
         if panel?.level != level { panel?.level = level }
         if step.alert { if sign.kind != .alert { sign.show(.alert) } } else if sign.kind == .alert { sign.hide() }
         step.first?()
@@ -446,7 +507,7 @@ final class Cat {
     private func grab(_ at: CGPoint) {
         held = true
         leaping = false
-        panel?.level = .floating
+        panel?.level = .cat
         sign.hide()
         (hand, handWas, pull, sway, swaying) = (at, at, 0, 0, 0)
         began = Date()

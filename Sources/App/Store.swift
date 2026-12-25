@@ -17,7 +17,9 @@ final class Store: ObservableObject {
     /// False when stored data couldn't be read or set aside: never write over it.
     private var canSave = true
     private var cat: Cat?
-    private var tree: Tree?
+    private var plant: PlantWindow?
+    /// For trying out the plants: a stage to show instead of the real one. Never saved.
+    @Published var stage: PlantStage?
 
     init() {
         do {
@@ -37,6 +39,7 @@ final class Store: ObservableObject {
             }
         }
         backUp()
+        GardenPlan.grow(&data, today: today)
         for name in [Notification.Name.NSCalendarDayChanged, NSApplication.didBecomeActiveNotification,
                      .NSSystemTimeZoneDidChange] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -47,9 +50,9 @@ final class Store: ObservableObject {
         WidgetCenter.shared.reloadAllTimelines()
         // Their windows need the app to have finished starting.
         DispatchQueue.main.async {
-            let tree = Tree(store: self)
-            self.tree = tree
-            self.cat = Cat(store: self, tree: tree)
+            let plant = PlantWindow(store: self)
+            self.plant = plant
+            self.cat = Cat(store: self, plant: plant)
         }
     }
 
@@ -58,11 +61,15 @@ final class Store: ObservableObject {
         guard now != today else { return }
         backUp()
         today = now
+        arrange { GardenPlan.grow(&$0, today: now) }
         Reminders.sync(data, stats: stats)
         WidgetCenter.shared.reloadAllTimelines()
     }
 
     private func changed() {
+        var next = data
+        GardenPlan.grow(&next, today: today)
+        if next != data { data = next }
         guard canSave else { return }
         do {
             try Storage.save(data)
@@ -141,6 +148,9 @@ final class Store: ObservableObject {
 
     func deleteTodo(_ id: UUID) { arrange { $0.todos.removeAll { $0.id == id } } }
 
+    /// For trying out: the cat does the next thing it can do with the plant, and this says what.
+    func playCat() -> String { cat?.playNext() ?? "The cat is off." }
+
     // MARK: Backup
 
     func backUp() {
@@ -160,6 +170,7 @@ final class Store: ObservableObject {
             var next = try JSONDecoder().decode(AppData.self, from: Data(contentsOf: url))
             try Storage.copyBeforeRestore()
             next.settings = data.settings
+            next.garden.keep(data.garden)
             data = next
             canSave = true
             changed()

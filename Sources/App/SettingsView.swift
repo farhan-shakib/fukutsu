@@ -80,14 +80,12 @@ struct SettingsView: View {
                 .foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
             if store.data.settings.showCat == true { CatPicker() }
         }
-        part("Cherry tree") {
-            Toggle("Show the tree", isOn: Binding(
-                get: { store.data.settings.showTree == true },
-                set: { on in store.arrange { $0.settings.showTree = on ? true : nil } }))
-                .toggleStyle(.switch).controlSize(.small)
-            Text("It grows with every day you finish something, and blooms as today's tasks get done. Drag it by its pot.")
+        part("Plants") {
+            Text("Deploy one, and it grows a day whenever you finish something, or two when you finish everything. It never shrinks, and keeps its days when you return it. Drag it by its pot.")
                 .foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+            PlantPicker()
         }
+        part("Debug") { PlantDebug() }
     }
 
     private var backup: some View {

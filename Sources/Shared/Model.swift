@@ -154,9 +154,9 @@ struct AppSettings: Codable, Equatable {
     var showCat: Bool?
     /// Which cat it is, 1 to 6. nil is the first, ginger one.
     var cat: Int?
-    /// The cherry tree at the bottom of the screen.
+    /// Only read, from when the cherry tree was the one plant.
     var showTree: Bool?
-    /// Where it stands, from 0 at the left edge to 1 at the right.
+    /// Where the plant stands, from 0 at the left edge to 1 at the right.
     var treeAt: Double?
     var hideHijri: Bool?
     /// Shows only the Islamic date. Ignored while that one is hidden.
@@ -204,6 +204,7 @@ struct AppData: Codable, Equatable {
     var todos: [Todo] = []
     var paused: [String: Pause] = [:]
     var settings = AppSettings()
+    var garden = Garden()
 
     init(tasks: [TaskItem] = [], groups: [TaskGroup] = []) {
         self.tasks = tasks
@@ -218,6 +219,13 @@ struct AppData: Codable, Equatable {
         todos = try c.decodeIfPresent([Todo].self, forKey: .todos) ?? []
         paused = try c.decodeIfPresent([String: Pause].self, forKey: .paused) ?? [:]
         settings = try c.decodeIfPresent(AppSettings.self, forKey: .settings) ?? AppSettings()
+        garden = try c.decodeIfPresent(Garden.self, forKey: .garden) ?? Garden()
+        if settings.showTree == true, garden.plants.isEmpty {
+            let today = Day.key(Date()), before = GardenPlan.pastDays(self, today: today)
+            garden.deploy(.cherry, today: today)
+            garden.plants[Plant.cherry.rawValue] = Grown(before: before, bloomed: before >= Plant.cherry.days ? today : nil)
+        }
+        settings.showTree = nil
         // A task whose group is missing would otherwise never be shown.
         let known = Set(groups.map(\.id))
         for i in tasks.indices where tasks[i].groupID.map({ !known.contains($0) }) == true { tasks[i].groupID = nil }

@@ -1,7 +1,6 @@
-import CoreGraphics
 import Foundation
 
-/// Draws the cherry tree in the cats' pixels. The same age and bloom always give the same picture.
+/// Draws the cherry tree in the cats' pixels. The same moment always gives the same picture.
 struct TreeArt {
     static let width = 68, height = 64
     static let middle = 34
@@ -45,43 +44,35 @@ struct TreeArt {
 
     // MARK: Pictures
 
-    /// The pot by itself, so that it can be picked up while clicks go through the tree.
-    static let potImage: CGImage? = {
-        var art = TreeArt()
-        for y in 0..<pot {
-            let half = y < 1 ? 7 : y < pot - 2 ? 8 + y / 3 : potHalf
-            for x in -half...half where y > 0 || abs(x) >= 4 {
-                art.set(middle + x, y, x == half || y == pot - 3 ? 0x7d1226 : x < -half + 3 ? 0xdd4a62 : 0xc41e3a)
-            }
-        }
-        for x in -10...10 { art.set(middle + x, pot, abs(x) < 9 && noise(x, 3) < 0.5 ? 0x6b8e4e : 0x4a3328) }
-        return art.image(x: middle - potHalf, width: potHalf * 2 + 1, height: pot + 1)
-    }()
-
-    static func tree(size: Double, bloom: Double) -> CGImage? {
-        var art = TreeArt()
-        art.draw(size: size, bloom: bloom)
-        return art.image(x: 0, width: width, height: height)
+    /// Quick at first, as the first weeks matter most, and full with the last day.
+    static func size(_ part: Double) -> Double {
+        let marks: [(Double, Double)] = [(0, 0.05), (0.02, 0.15), (0.08, 0.36), (0.25, 0.56), (0.5, 0.78), (1, 1)]
+        for (a, b) in zip(marks, marks.dropFirst()) where part < b.0 { return a.1 + (b.1 - a.1) * (part - a.0) / (b.0 - a.0) }
+        return 1
     }
 
-    private func image(x: Int, width: Int, height: Int) -> CGImage? {
-        guard let c = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        for row in 0..<height {
-            for column in 0..<width {
-                guard let v = pixels[row * Self.width + x + column] else { continue }
-                c.setFillColor(Self.color(v))
-                c.fill(CGRect(x: column, y: row, width: 1, height: 1))
-            }
-        }
-        return c.makeImage()
-    }
-
-    static func color(_ v: UInt32) -> CGColor {
-        CGColor(srgbRed: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
+    /// The tree and its pot on a plant's sheet.
+    static func grid(part: Double) -> PixelGrid {
+        var art = TreeArt()
+        art.draw(size: size(part), bloom: part >= 1 ? 1 : part >= 0.7 ? 0.5 : part >= 0.4 ? 0.2 : 0)
+        art.drawPot()
+        let grid = PixelGrid()
+        (grid.soil, grid.half) = (pot, potHalf)
+        for (i, color) in art.pixels.enumerated() { if let color { grid.set(i % width - middle + PixelGrid.middle, i / width, color) } }
+        return grid
     }
 
     // MARK: Drawing
+
+    private mutating func drawPot() {
+        for y in 0..<Self.pot {
+            let half = y < 1 ? 7 : y < Self.pot - 2 ? 8 + y / 3 : Self.potHalf
+            for x in -half...half where y > 0 || abs(x) >= 4 {
+                set(Self.middle + x, y, x == half || y == Self.pot - 3 ? 0x7d1226 : x < -half + 3 ? 0xdd4a62 : 0xc41e3a)
+            }
+        }
+        for x in -10...10 { set(Self.middle + x, Self.pot, abs(x) < 9 && Self.noise(x, 3) < 0.5 ? 0x6b8e4e : 0x4a3328) }
+    }
 
     private mutating func draw(size: Double, bloom: Double) {
         let ground = Self.pot

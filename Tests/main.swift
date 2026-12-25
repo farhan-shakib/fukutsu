@@ -251,16 +251,46 @@ check(bringsUp(cat([]) { $0.todos = [Todo(name: "A", created: today, due: today,
 check(CatPlan.tally(cat([task(), ticked]) { $0.todos = [Todo(name: "A", created: today, due: today), Todo(name: "B", created: today, done: today)] }, stats: catStats) == (2, 2), "the cat counts tasks and one-off tasks, done and left")
 check(CatPlan.hops(done: 1, left: 3) == 1 && CatPlan.hops(done: 2, left: 1) == 2 && CatPlan.hops(done: 1, left: 1) == 1 && CatPlan.hops(done: 5, left: 0) == 2, "happier near the end of the day")
 
-// The tree
-let grown = cat([task(.check, [today: 1, "2026-12-20": 1]), task(.count, target: 5, ["2026-12-20": 5, "2026-12-19": 2])]) { $0.todos = [Todo(name: "A", created: today, done: "2026-12-18")] }
-check(TreePlan.days(grown) == 3, "the tree counts days with something finished, once each")
-check(TreePlan.size(days: 0) == 0.05 && TreePlan.size(days: 365) == 1 && TreePlan.size(days: 900) == 1, "a seed at first, full after a year")
-check((0..<400).allSatisfy { TreePlan.size(days: $0) <= TreePlan.size(days: $0 + 1) }, "the tree never shrinks as days are added")
-check(TreePlan.bloom(cat([task(), task()]), stats: catStats) == 0 && TreePlan.bloom(cat([task(), ticked]), stats: catStats) == 0.5
-    && TreePlan.bloom(cat([ticked]), stats: catStats) == 1, "blossoms follow today's tasks")
-check(TreePlan.bloom(cat([ticked]) { $0.todos = [Todo(name: "A", created: today, due: today)] }, stats: catStats) == 0.5, "one-off tasks count for the blossoms")
-check(TreePlan.bloom(cat([task()]) { $0.paused[today] = .sick }, stats: Stats(today: today, paused: [today: .sick])) == 0.5
-    && TreePlan.bloom(cat([]), stats: catStats) == 0.5, "a paused or empty day isn't bare")
+// The plants
+let yesterday = Day.add(-1, to: today)
+func garden(_ p: Plant, since: String = today, _ tasks: [TaskItem], _ change: (inout AppData) -> Void = { _ in }) -> AppData {
+    cat(tasks) { $0.garden.deploy(p, today: since); change(&$0); GardenPlan.grow(&$0, today: today) }
+}
+func total(_ d: AppData, _ p: Plant) -> Double { d.garden[p].total }
+check(Plant.garden.count == 12 && Plant.exotic.count == 5 && Plant.garden.map(\.days) == Plant.garden.map(\.days).sorted(), "seventeen plants, small to big")
+check(GardenPlan.worth(cat([task(), task()]), on: today, today: today) == 0 && GardenPlan.worth(cat([task(), ticked]), on: today, today: today) == 0.5
+    && GardenPlan.worth(cat([ticked]), on: today, today: today) == 2, "today grows task by task, and a finished day counts twice")
+check(GardenPlan.worth(cat([task(), task(.check, [yesterday: 1])]), on: yesterday, today: today) == 1, "a day with something finished counts once")
+check(GardenPlan.worth(cat([ticked]) { $0.todos = [Todo(name: "A", created: today, due: today)] }, on: today, today: today) == 0.5, "an open one-off task keeps a day from being finished")
+check(GardenPlan.worth(cat([task(.check, [yesterday: 1])]) { $0.todos = [Todo(name: "A", created: yesterday, due: yesterday, done: today)] }, on: yesterday, today: today) == 1, "a one-off task finished late doesn't finish the day it was due")
+check(GardenPlan.worth(cat([ticked]) { $0.paused[today] = .sick }, on: today, today: today) == 1, "something done on a paused day still counts")
+check(garden(.mushroom, [ticked]).garden[.mushroom].bloomed == today && garden(.mushroom, [ticked, task()]).garden.part(.mushroom) == 0.5, "the mushroom grows within a day")
+check(total(garden(.crocus, since: yesterday, [task(.check, [yesterday: 1, today: 1])]), .crocus) == 4 && total(garden(.crocus, [task(.check, [yesterday: 1, today: 1])]), .crocus) == 2, "only days it was out count")
+var pot = garden(.crocus, [ticked, task()])
+pot.tasks.append(task()); GardenPlan.grow(&pot, today: today)
+check(total(pot, .crocus) == 0.5, "adding a task doesn't shrink a plant")
+pot.tasks = [task()]; GardenPlan.grow(&pot, today: today)
+check(total(pot, .crocus) == 0, "undoing everything done today takes it back")
+pot = garden(.crocus, [ticked, task()])
+pot.garden.deploy(.cherry, today: today); GardenPlan.grow(&pot, today: today)
+check(total(pot, .crocus) == 0.5 && total(pot, .cherry) == 0, "one day isn't counted for two plants")
+pot.tasks = [ticked]; GardenPlan.grow(&pot, today: today)
+check(total(pot, .crocus) == 0.5 && total(pot, .cherry) == 1.5, "the rest of the day goes to the plant that is out")
+pot.garden.putAway(); GardenPlan.grow(&pot, today: today)
+check(total(pot, .crocus) == 0.5 && pot.garden.plant == nil, "a plant that is put away keeps its days")
+pot = garden(.rainLily, since: Day.add(-9, to: today), [task(.check, Dictionary(uniqueKeysWithValues: (1...9).map { (Day.add(-$0, to: today), 1.0) }))])
+let bloom = pot.garden[.rainLily]
+GardenPlan.grow(&pot, today: Day.add(1, to: today))
+check(bloom.bloomed == today && pot.garden[.rainLily] == bloom && pot.garden.part(.rainLily) == 1 && pot.garden.count(.rainLily) == 3, "full bloom stays, and never goes beyond")
+var older = Garden(); older.plants = ["crocus": Grown(days: [yesterday: 1]), "cherry": Grown(before: 50)]
+var newer = Garden(); newer.deploy(.crocus, today: today); newer.plants = ["crocus": Grown(days: [yesterday: 2, today: 2])]
+older.keep(newer)
+check(older.plant == .crocus && older[.crocus].total == 4 && older[.cherry].total == 50, "restoring a backup never shrinks a plant")
+let oldTree = cat([task(.check, ["2026-12-20": 1, "2026-12-19": 1])]) { $0.settings.showTree = true; $0.todos = [Todo(name: "A", created: "2026-12-18", done: "2026-12-18")] }
+let moved = try! JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(oldTree))
+check(moved.garden.plant == .cherry && moved.garden[.cherry].total == 3 && moved.settings.showTree == nil, "the cherry tree keeps the days it had")
+check(try! JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(moved)) == moved, "and only moves over once")
+check(GardenPlan.isNight(1080) && GardenPlan.isNight(359) && !GardenPlan.isNight(360) && !GardenPlan.isNight(1079), "night is from 18:00 to 6:00")
 
 setenv("TODO_DATA_DIR", NSTemporaryDirectory() + "todo-test-\(UUID().uuidString)", 1)
 do {

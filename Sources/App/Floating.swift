@@ -1,10 +1,15 @@
 import AppKit
 
+extension NSWindow.Level {
+    /// From back to front: the far side of the pergola, the cat behind a plant, the plant, and the cat in front of it.
+    static let plantBack = NSWindow.Level(1), catBehind = NSWindow.Level(2), plant = NSWindow.Level(3), cat = NSWindow.Level(4)
+}
+
 extension NSPanel {
     /// A see-through window above other apps, on every desktop but not over full-screen apps.
     static func floating(_ content: NSView) -> NSPanel {
         let p = NSPanel(contentRect: content.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        p.level = .floating
+        p.level = .cat
         p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
         (p.isOpaque, p.backgroundColor, p.hasShadow, p.hidesOnDeactivate) = (false, .clear, false, false)
         p.isReleasedWhenClosed = false
