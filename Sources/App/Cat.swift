@@ -75,8 +75,8 @@ final class Cat {
         var part: [Int]?
         /// How far the yarn has rolled at each of them.
         var rolls: [Int] = []
-        /// Behind the plant or in front of it. nil is in front, or through the pergola.
-        var behind: Bool?
+        /// Behind the plant instead of in front of it.
+        var behind = false
         /// With an exclamation mark above its head.
         var alert = false
         var first: (() -> Void)?
@@ -265,7 +265,6 @@ final class Cat {
         if let at = plantSpot {
             if plant.isTrap { all.append(("Walks past the flytrap, which snaps.", { [weak self] in self?.surely = true; return self?.cross(at) ?? [] })) }
             if plant.hasFish { all.append(("Watches the goldfish.", { [weak self] in self?.watchFish(at) ?? [] })) }
-            if plant.isArch { all.append(("Walks through the pergola.", { [weak self] in self?.cross(at) ?? [] })) }
             all.append(("Runs around the plant twice.", { [weak self] in self?.laps(at) ?? [] }))
             all.append(("Naps by the plant.", { [weak self] in self?.nap(at, 8...8) ?? [] }))
         }
@@ -379,10 +378,10 @@ final class Cat {
     /// The plant, if it stands where the cat can walk.
     private var plantSpot: CGFloat? { plant.standing.flatMap { x in area.flatMap { $0.contains(x) ? x : nil } } }
 
-    /// Beside the pot, on the side with more room, or between the pillars of the pergola.
+    /// Beside the pot, on the side with more room.
     private func nap(_ at: CGFloat, _ seconds: ClosedRange<Double> = 60...180) -> [Step] {
         guard let area else { return [] }
-        let left = at - area.lowerBound > area.upperBound - at, beside = plant.isArch ? 54 : plant.reach + 42
+        let left = at - area.lowerBound > area.upperBound - at, beside = plant.reach + 42
         return [go(.walk, at + (left ? -beside : beside))] + knead() + [.hold(.sleep, seconds), .once(.stretch)]
     }
 
@@ -455,8 +454,7 @@ final class Cat {
     }
 
     private var screen: NSScreen? { NSScreen.screens.first { $0.frame.insetBy(dx: -1, dy: -1).contains(spot) } ?? NSScreen.main ?? NSScreen.screens.first }
-    /// What it stands on: the bottom of the screen, or the pergola's path.
-    private var floor: CGFloat { (screen?.visibleFrame.minY ?? 0) + (panel?.level == .catBehind ? plant.rise(at: spot.x) : 0) }
+    private var floor: CGFloat { screen?.visibleFrame.minY ?? 0 }
 
     private func go(_ clip: CatClip, _ x: CGFloat) -> Step {
         Step(clip: clip, speed: clip == .run ? 14 : 9, to: area.map { min($0.upperBound, max($0.lowerBound, x)) } ?? x)
@@ -503,7 +501,6 @@ final class Cat {
             if abs(left) > 0.5 { facesLeft = left < 0 }
             let was = spot.x
             spot.x = there ? to : spot.x + (left < 0 ? -stride : stride)
-            spot.y = floor
             place()
             if let at = plant.standing, (was < at) != (spot.x < at), surely || (!busy && item == nil), plant.snap(surely: surely) { return startle() }
             if there { return finish(step) }
@@ -521,9 +518,8 @@ final class Cat {
 
     private func begin(_ step: Step) {
         started = true
-        let level = step.behind ?? plant.isArch ? NSWindow.Level.catBehind : .cat
+        let level = step.behind ? NSWindow.Level.catBehind : .cat
         if panel?.level != level { panel?.level = level }
-        spot.y = max(floor, spot.y)
         if step.alert { if sign.kind != .alert { sign.show(.alert) } } else if sign.kind == .alert { sign.hide() }
         step.first?()
         place()

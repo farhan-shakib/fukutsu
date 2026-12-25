@@ -11,11 +11,8 @@ final class PixelGrid {
     private var glowing = Set<Int>()
     /// The row of the soil, and half the pot's width: the part that can be picked up.
     var soil = 0, half = 0
-    /// Everything drawn from now on goes this many rows higher.
-    var lift = 0
 
-    func set(_ x: Int, _ row: Int, _ color: UInt32) {
-        let y = row + lift
+    func set(_ x: Int, _ y: Int, _ color: UInt32) {
         guard 0..<Self.width ~= x, 0..<Self.height ~= y else { return }
         pixels[y * Self.width + x] = color
     }
@@ -36,8 +33,8 @@ final class PixelGrid {
         return ((columns.min() ?? 0)...(columns.max() ?? 0), (found.first ?? 0) / Self.width...(found.last ?? 0) / Self.width)
     }
 
-    /// The colors, with the light around glowing pixels in `halo`. `behind` shows through the gaps.
-    func image(halo: UInt32? = nil, behind: PixelGrid? = nil) -> CGImage? {
+    /// The colors, with the light around glowing pixels in `halo`.
+    func image(halo: UInt32? = nil) -> CGImage? {
         let w = Self.width, h = Self.height
         var bytes = [UInt8](repeating: 0, count: w * h * 4)
         func put(_ i: Int, _ color: UInt32, _ alpha: Double) {
@@ -60,7 +57,7 @@ final class PixelGrid {
             // In steps, as smooth light would look out of place.
             for (i, d) in near.enumerated() where d < Double(reach) { put(i, halo, 0.34 * (1 - (d / 2).rounded(.down) * 2 / Double(reach))) }
         }
-        for (i, color) in pixels.enumerated() { if let c = color ?? behind?.pixels[i] { put(i, c, 1) } }
+        for (i, color) in pixels.enumerated() { if let color { put(i, color, 1) } }
         let data = CGDataProvider(data: Data(bytes) as CFData)
         return data.flatMap {
             CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,

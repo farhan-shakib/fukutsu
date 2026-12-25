@@ -1,8 +1,8 @@
 import AppKit
 
 extension NSWindow.Level {
-    /// From back to front: the far side of the pergola, the cat behind a plant, the plant, and the cat in front of it.
-    static let plantBack = NSWindow.Level(1), catBehind = NSWindow.Level(2), plant = NSWindow.Level(3), cat = NSWindow.Level(4)
+    /// From back to front: the cat behind a plant, the plant, and the cat in front of it.
+    static let catBehind = NSWindow.Level(2), plant = NSWindow.Level(3), cat = NSWindow.Level(4)
 }
 
 extension NSPanel {

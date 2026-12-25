@@ -38,10 +38,7 @@ final class PlantWindow {
     /// Clicks go through the plant; only the pot can be picked up.
     private var front: NSPanel?
     private var pot: NSPanel?
-    /// The far side of the pergola, with room for the cat in between.
-    private var back: NSPanel?
     private let frontView = PixelView(size: size, label: "Plant")
-    private let backView = PixelView(size: size, label: "Plant")
     private let potView = PixelView(size: CGSize(width: 1, height: 1), label: "Pot")
     /// The middle of the pot.
     private var x: CGFloat = 0
@@ -106,14 +103,6 @@ final class PlantWindow {
     var standing: CGFloat? { front == nil || held ? nil : x }
     /// How far its pot reaches to either side.
     var reach: CGFloat { (picture?.potFrame.width ?? 0) / 2 * Self.scale }
-    /// The cat walks through it instead of past it.
-    var isArch: Bool { shown?.plant == .wisteria }
-    /// How far above the floor the cat stands at `at`: the pergola's path runs a little behind its edge.
-    func rise(at: CGFloat) -> CGFloat {
-        guard isArch, let standing, shown?.part ?? 0 >= 0.3 else { return 0 }
-        let inside = CGFloat(PlantArt.pathHalf) - abs(at - standing) / Self.scale
-        return (min(CGFloat(PlantArt.pathRow), max(0, inside / 2))).rounded() * Self.scale
-    }
     var hasFish: Bool { shown?.plant == .waterLily && (shown?.part ?? 0) >= 0.3 }
     var isTrap: Bool { shown?.plant == .flytrap && shown?.part == 1 }
 
@@ -132,13 +121,12 @@ final class PlantWindow {
     // MARK: Windows
 
     private func arrive() {
-        let f = NSPanel.floating(frontView), p = NSPanel.floating(potView), b = NSPanel.floating(backView)
+        let f = NSPanel.floating(frontView), p = NSPanel.floating(potView)
         f.ignoresMouseEvents = true
-        b.ignoresMouseEvents = true
-        (f.level, p.level, b.level) = (.plant, .plant, .plantBack)
+        (f.level, p.level) = (.plant, .plant)
         potView.onDrag = { [weak self] by in self?.drag(by.width) }
         potView.onDrop = { [weak self] in self?.put() }
-        (front, pot, back) = (f, p, b)
+        (front, pot) = (f, p)
         f.orderFrontRegardless()
         p.orderFrontRegardless()
         // The clock decides which flowers are open.
@@ -151,23 +139,16 @@ final class PlantWindow {
     private func draw(_ p: PlantPicture, _ plant: Plant) {
         if let image = p.front { frontView.show(image) }
         if let image = p.pot { potView.show(image) }
-        if let image = p.back {
-            backView.show(image)
-            back?.orderFrontRegardless()
-        } else {
-            back?.orderOut(nil)
-        }
         frontView.setAccessibilityLabel(plant.name)
         potView.setAccessibilityLabel("Pot of the \(plant.name)")
-        backView.setAccessibilityElement(false)
     }
 
     private func leave() {
         guard front != nil else { return }
         clock?.invalidate()
         clear()
-        for p in [front, pot, back] { p?.orderOut(nil) }
-        (front, pot, back, shown, picture, finished, held) = (nil, nil, nil, nil, nil, nil, false)
+        for p in [front, pot] { p?.orderOut(nil) }
+        (front, pot, shown, picture, finished, held) = (nil, nil, nil, nil, nil, false)
     }
 
     /// The screen with the menu bar, without the Dock.
@@ -186,7 +167,7 @@ final class PlantWindow {
         x = min(f.maxX - (CGFloat(sides.upperBound) + 0.5) * Self.scale, max(f.minX - (CGFloat(sides.lowerBound) - 0.5) * Self.scale, x)).rounded()
         // The middle pixel is half a pixel right of the picture's middle.
         let left = x - (CGFloat(PixelGrid.middle) + 0.5) * Self.scale
-        for p in [front, back] { p?.setFrameOrigin(NSPoint(x: left, y: f.minY)) }
+        front?.setFrameOrigin(NSPoint(x: left, y: f.minY))
         let r = picture.potFrame
         pot?.setFrame(NSRect(x: left + r.minX * Self.scale, y: f.minY, width: r.width * Self.scale, height: r.height * Self.scale), display: true)
     }

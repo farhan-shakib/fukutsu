@@ -3,8 +3,6 @@ import Foundation
 
 /// A plant at one moment of its life, ready to be shown.
 struct PlantPicture {
-    /// What the cat can walk in front of. Only the pergola has it.
-    var back: CGImage?
     var front: CGImage?
     /// The pot by itself, which can be picked up, and where it is in the picture, from the ground up.
     var pot: CGImage?
@@ -17,9 +15,6 @@ struct PlantPicture {
 /// Draws the plants. The same moment always gives the same picture.
 @MainActor
 enum PlantArt {
-    /// Half the length of the pergola's path, and how high the cat walks on it.
-    nonisolated static let pathHalf = 58, pathRow = 5
-
     /// The way they come down when a day is finished, or the plant is in full bloom.
     static func petals(_ p: Plant) -> [UInt32] {
         switch p {
@@ -49,13 +44,13 @@ enum PlantArt {
     static func picture(_ p: Plant, _ part: Double, night: Bool = false, shut: Bool = false) -> PlantPicture {
         let step = part >= 1 ? 100 : min(99, max(0, Int(part * 100))), dark = night && step == 100, key = "\(p.rawValue) \(step) \(dark) \(shut)"
         if let k = kept[key] { return k }
-        let (back, front) = grids(p, Double(step) / 100, night: dark, shut: shut)
-        let b = front.bounds, far = back?.bounds.x ?? b.x, m = PixelGrid.middle, h = PixelGrid.height
+        let front = grid(p, Double(step) / 100, night: dark, shut: shut)
+        let b = front.bounds, m = PixelGrid.middle, h = PixelGrid.height
         let image = front.image(halo: p == .glowshroom ? 0x7dff8c : 0xcfdcff)
         let pot = CGRect(x: m - front.half, y: 0, width: front.half * 2 + 1, height: front.soil + 1)
         let out = PlantPicture(
-            back: back?.image(), front: image, pot: front.image(halo: nil)?.cropping(to: CGRect(x: pot.minX, y: CGFloat(h) - pot.maxY, width: pot.width, height: pot.height)),
-            potFrame: pot, sides: min(b.x.lowerBound, far.lowerBound) - m...max(b.x.upperBound, far.upperBound) - m, top: b.y.upperBound, soil: front.soil)
+            front: image, pot: front.image(halo: nil)?.cropping(to: CGRect(x: pot.minX, y: CGFloat(h) - pot.maxY, width: pot.width, height: pot.height)),
+            potFrame: pot, sides: b.x.lowerBound - m...b.x.upperBound - m, top: b.y.upperBound, soil: front.soil)
         kept[key] = out
         return out
     }
@@ -66,32 +61,32 @@ enum PlantArt {
     static func thumbnail(_ p: Plant, _ part: Double) -> CGImage? {
         let key = "\(p.rawValue) \(Int(part * 100))"
         if let s = small[key] { return s }
-        let (back, front) = grids(p, part, night: false, shut: false), full = picture(p, 1)
-        let image = front.image(behind: back)?.cropping(
+        let front = grid(p, part, night: false, shut: false), full = picture(p, 1)
+        let image = front.image()?.cropping(
             to: CGRect(x: PixelGrid.middle + full.sides.lowerBound, y: PixelGrid.height - 1 - full.top, width: full.sides.count, height: full.top + 1))
         small[key] = image
         return image
     }
 
-    private static func grids(_ p: Plant, _ g: Double, night: Bool, shut: Bool) -> (PixelGrid?, PixelGrid) {
+    private static func grid(_ p: Plant, _ g: Double, night: Bool, shut: Bool) -> PixelGrid {
         switch p {
-        case .mushroom: (nil, mushroom(g))
-        case .rainLily: (nil, rainLily(g))
-        case .catGrass: (nil, catGrass(g))
-        case .crocus: (nil, crocus(g))
-        case .hyacinth: (nil, hyacinth(g))
-        case .paperwhite: (nil, paperwhite(g))
-        case .marigold: (nil, marigold(g))
-        case .sunflower: (nil, sunflower(g))
-        case .chrysanthemum: (nil, chrysanthemum(g))
-        case .wisteria: pergola(g)
-        case .cherry: (nil, TreeArt.grid(part: g))
-        case .krishnochura: (nil, krishnochura(g))
-        case .glowshroom: (nil, glowshroom(g, night))
-        case .spiderLily: (nil, spiderLily(g))
-        case .flytrap: (nil, flytrap(g, shut))
-        case .waterLily: (nil, waterLily(g, night))
-        case .queen: (nil, queen(g, night))
+        case .mushroom: mushroom(g)
+        case .rainLily: rainLily(g)
+        case .catGrass: catGrass(g)
+        case .crocus: crocus(g)
+        case .hyacinth: hyacinth(g)
+        case .paperwhite: paperwhite(g)
+        case .marigold: marigold(g)
+        case .sunflower: sunflower(g)
+        case .chrysanthemum: chrysanthemum(g)
+        case .wisteria: wisteria(g)
+        case .cherry: TreeArt.grid(part: g)
+        case .krishnochura: krishnochura(g)
+        case .glowshroom: glowshroom(g, night)
+        case .spiderLily: spiderLily(g)
+        case .flytrap: flytrap(g, shut)
+        case .waterLily: waterLily(g, night)
+        case .queen: queen(g, night)
         }
     }
 }
@@ -546,7 +541,7 @@ private func sapling(_ a: Grid, _ k: Double, _ leaf: [C]) {
 }
 private func krishnochura(_ g: Double) -> Grid {
     let a = Grid()
-    a.pot(15, 9)
+    a.pot(11, 8)
     if g < 0.1 {
         bump(a)
         return a
@@ -556,7 +551,7 @@ private func krishnochura(_ g: Double) -> Grid {
         sapling(a, 0.5 + g * 3, [0x2f6b2c, 0x4d9440, 0x82bf58])
         return a
     }
-    let k = 0.25 + 0.75 * g, bark: [C] = [0x3f322b, 0x5f4d41, 0x86705f], far: [C] = [0x2e2520, 0x43362f, 0x574840]
+    let k = (0.25 + 0.75 * g) * 0.62, bark: [C] = [0x3f322b, 0x5f4d41, 0x86705f], far: [C] = [0x2e2520, 0x43362f, 0x574840]
     func limb(_ p: [(Double, Double)], _ w0: Double, _ w1: Double, _ c: [C]) {
         for i in 1..<p.count {
             let u = Double(i - 1) / Double(p.count - 1), v = Double(i) / Double(p.count - 1)
@@ -632,163 +627,116 @@ private func krishnochura(_ g: Double) -> Grid {
         spray(q.0, q.1, q.2, 2, i * 7 + 211)
     }
     if g >= 1 {
-        for x in [-56, -49, -44, -36, -31, -26, -19, 21, 27, 34] {
+        for x in [-35, -30, -24, -19, -15, 14, 18, 22] {
             a.set(mid + x, 0, 0xd63a1a)
             a.set(mid + x + 1, 0, 0xf4512a)
         }
-        for x in [-11, -8, -4, 13] { a.set(mid + x, a.soil + 1, 0xf4512a) }
+        for x in [-8, -5, 8] { a.set(mid + x, a.soil + 1, 0xf4512a) }
     }
     return a
 }
 
-/// Slabs laid from both ends, meeting in the middle when both are 1. Further rows are narrower, as they are further away.
-private func path(_ b: Grid, left: Double, right: Double) {
-    let stone: [C] = [0x8f979c, 0x9ea6aa, 0x838b91, 0xaab1b4], joint: C = 0x666d73, half = Double(PlantArt.pathHalf)
-    func laid(_ x: Int) -> Bool { x < 0 ? Double(-x) >= half * (1 - left) : right > 0 && Double(x) >= half * (1 - right) }
-    for y in 0...9 {
-        let wide = half - Double(y) * 0.7 - noise(y, 0, 31) * 1.5, course = y <= 3 ? 0 : y <= 6 ? 1 : 2, size = [15, 13, 11][course]
-        for x in -Int(wide)...Int(wide) where laid(x) {
-            let along = x + 200 + [0, 6, 3][course], slab = along / size
-            let c = y == 0 ? 0x798187 : y == 3 || y == 6 || along % size == 0 ? joint : stone[Int(noise(slab, course, 5) * 4)]
-            b.set(mid + x, y, y > 0 && c != joint && noise(x, y, 9) > 0.93 ? 0x767e84 : c)
-        }
-    }
-    // A little grass where it ends, and between the slabs.
-    for (x, y) in [(-57, 1), (-55, 3), (-54, 6), (-31, 3), (-9, 6), (14, 3), (30, 6), (54, 6), (55, 3), (57, 1)] where laid(x) {
-        b.set(mid + x, y, gD)
-        b.set(mid + x + 1, y, gM)
-        b.set(mid + x, y + 1, gL)
-    }
-}
-
-/// Back and front, so that the cat can walk between them.
-private func pergola(_ g: Double) -> (Grid, Grid) {
-    let b = Grid(), a = Grid(), m = Double(mid)
-    path(b, left: 0.45 + 0.55 * ramp(g, 0, 0.3), right: g < 0.1 ? 0 : 0.45 + 0.55 * ramp(g, 0, 0.3))
-    // It stands on the path, the near side closer to its edge.
-    (a.lift, b.lift) = (3, 3)
-    let near: [C] = [0x55674f, 0x7b8f73, 0x9fb196], far: [C] = [0x3c4a39, 0x4f604a, 0x62755c], bark: [C] = [0x4a3b33, 0x6b574a, 0x8d7664],
-        leaf: [C] = [0x4c7d34, 0x6fa344, 0x9cc95e]
-    func post(_ G: Grid, _ x: Int, _ y0: Int, _ h: Int, _ w: Int, _ c: [C]) {
-        for y in y0...h { for i in 0..<w { G.set(mid + x + i, y, i == 0 ? c[2] : i == w - 1 ? c[0] : c[1]) } }
-        for i in -1...w {
-            G.set(mid + x + i, y0, c[0])
-            G.set(mid + x + i, y0 + 1, c[1])
-        }
-    }
-    a.soil = 9
-    a.half = 48
-    let two = g >= 0.1, all = g >= 0.3
-    if all {
-        post(b, -22, 4, 42, 3, far)
-        post(b, 20, 4, 42, 3, far)
-        for x in -47...47 {
-            b.set(mid + x, 42, far[0])
-            b.set(mid + x, 43, far[1])
-        }
-    }
-    for x in all ? [-41, -2, 38] : two ? [-41, 38] : [-41] { post(a, x, 0, 40, 5, near) }
-    if all {
-        for x in -50...50 {
-            a.set(mid + x, 40, near[0])
-            a.set(mid + x, 41, near[1])
-            a.set(mid + x, 42, near[1])
-            a.set(mid + x, 43, near[2])
-        }
-        for x in stride(from: -46, through: 46, by: 9) { for y in 44...46 { for i in 0...1 { a.set(mid + x + i, y, near[i == 0 ? 2 : 0]) } } }
-    }
-    // a vine in a pot at each end, wound around its pillar
-    for side in two ? [-1.0, 1.0] : [-1.0] {
-        let x0 = side < 0 ? -38.5 : 40.5
-        let up = 42 * min(1, max(0, (g - 0.05) / 0.45))
-        if up > 2 {
-            var y = 4.0
-            while y < up {
-                let t = y / 42, q = sin(y * 0.33) * 2.6, w = sin(y * 0.33 + 2.4) * 2.6
-                a.limb((m + x0 + w, y), (m + x0 + sin((y + 1) * 0.33 + 2.4) * 2.6, y + 1), 1.4, 1.3, bark)
-                a.limb((m + x0 + q, y), (m + x0 + sin((y + 1) * 0.33) * 2.6, y + 1), 2.8 - t, 2.8 - t, bark)
-                y += 1
-            }
-            if g < 0.95 {
-                for i in 0..<Int(up / 4) {
-                    let y = 6 + Double(i) * 4, d = i % 2 == 0 ? -1.0 : 1
-                    for q in 2...5 {
-                        a.dot(m + x0 + d * Double(q), y + Double(q) * 0.4, leaf[1])
-                        a.dot(m + x0 + d * Double(q), y + Double(q) * 0.4 + 1, leaf[2])
-                    }
-                }
-            }
-        }
-        let c = mid + Int(x0.rounded(.down)) + 1
-        for y in 0...5 {
-            let w = y >= 4 ? 7 : 5 + y / 3
-            for x in -w...w { a.set(c + x, y, x == w || y == 3 ? 0x7d1226 : x < -w + 2 ? 0xdd4a62 : 0xc41e3a) }
-        }
-        for x in -5...5 { a.set(c + x, 6, 0x4a3328) }
-        if up <= 2 {
-            a.set(c, 7, 0x5d4033)
-            a.set(c, 8, 0x8bc34a)
-        }
-    }
-    guard g >= 0.4 else { return (b, a) }
-    let full = g >= 1, spread = min(1, (g - 0.2) / 0.6)
-    func tuft(_ G: Grid, _ x: Double, _ y: Double, _ rx: Double, _ ry: Double, _ seed: Int) {
-        for j in Int(-ry)...Int(ry) {
-            for i in Int(-rx)...Int(rx) {
+/// Climbs out of a pot at the left end, runs along the top of the fence and hangs over it.
+private func wisteria(_ g: Double) -> Grid {
+    let a = Grid(), m = Double(mid), full = g >= 1
+    (a.soil, a.half) = (5, 28)
+    let wood: [C] = [0x55674f, 0x7b8f73, 0x9fb196], bark: [C] = [0x4a3b33, 0x6b574a, 0x8d7664], leaf: [C] = [0x4c7d34, 0x6fa344, 0x9cc95e]
+    let climbed = ramp(g, 0.04, 0.25), end = -19 + 46 * ramp(g, 0.2, 0.6)
+    func tuft(_ x: Double, _ y: Double, _ rx: Double, _ ry: Double, _ seed: Int) {
+        for j in Int(-ry - 1)...Int(ry + 1) {
+            for i in Int(-rx - 1)...Int(rx + 1) {
                 let d = hypot(Double(i) / rx, Double(j) / ry)
-                guard d <= 1 + (noise((i + 90) / 2, (j + 90) / 2, seed) - 0.5) * 0.6, noise(i, j, seed + 2) < 0.8 else { continue }
+                guard d <= 1 + (noise((i + 90) / 2, (j + 90) / 2, seed) - 0.5) * 0.6, noise(i, j, seed + 2) < 0.85 else { continue }
                 let v = Double(j) / ry * 0.7 + (noise(i / 2, j, seed + 1) - 0.5)
-                G.dot(m + x + Double(i), y + Double(j), v > 0.35 ? leaf[2] : v > -0.3 ? leaf[1] : leaf[0])
+                a.dot(m + x + Double(i), y + Double(j), v > 0.35 ? leaf[2] : v > -0.3 ? leaf[1] : leaf[0])
             }
         }
     }
-    // layers from the back to the front, paler as they come nearer
-    func chain(_ G: Grid, _ x: Double, _ y: Double, _ len: Double, _ tone: Int) {
-        let L = Int(len * (full ? 1 : 0.4)),
+    // hanging flowers; tone 0 is behind the fence, 2 is nearest
+    func chain(_ x: Double, _ y: Double, _ len: Double, _ tone: Int) {
+        let L = Int(len * (full ? 1 : 0.45)),
             pal: [C] = [[0x8470bd, 0x6b57a6, 0x54418c, 0x3f2f70], [0xb7a2ea, 0x967dd6, 0x765bbd, 0x583f9b], [0xe6dcff, 0xbfa8f4, 0x9a7ee2, 0x7253bd]][tone]
         for i in 0...L {
-            let t = Double(i) / Double(max(1, L)), wide = (full ? 3.6 : 2) * min((Double(i) + 1) / 4, 1 - pow(t, 1.8) * 0.85), cx = m + x + sin(Double(i) * 0.3 + x) * 0.7
-            for j in Int(-wide - 0.5)...Int(wide + 0.5) where abs(Double(j)) <= wide + (noise(j + Int(x) * 7 + 500, i, 4) - 0.55) * 1.3 {
-                let n = noise(j + Int(x) * 5 + 400, i, 6) - 0.5, v = t * 2.3 + Double(j) / max(1, wide) * 0.55 + n * 1.4
+            let t = Double(i) / Double(max(1, L)), wide = (full ? 2.3 : 1.2) * min((Double(i) + 1) / 3, 1 - pow(t, 1.8) * 0.8), cx = m + x + sin(Double(i) * 0.4 + x) * 0.5
+            for j in Int(-wide - 0.5)...Int(wide + 0.5) where abs(Double(j)) <= wide + (noise(j + Int(x) * 7 + 500, i, 4) - 0.55) * 0.9 {
+                let v = t * 2.3 + Double(j) / max(1, wide) * 0.5 + (noise(j + Int(x) * 5 + 400, i, 6) - 0.5) * 1.3
                 let q = v < 0.45 ? 0 : v < 1.15 ? 1 : v < 2.05 ? 2 : 3
-                G.dot(cx + Double(j), y - Double(i), full ? pal[q] : [leaf[2], pal[1], pal[2], pal[3]][q])
+                a.dot(cx + Double(j), y - Double(i), full ? pal[q] : [leaf[2], pal[1], pal[2], pal[3]][q])
             }
         }
     }
-    func inside(_ x: Double) -> Bool { spread >= 1 || abs(x) > 52 * (1 - spread) }
-    for i in 0..<11 {
-        let x = -47 + Double(i) * 9.4
-        if inside(x) { tuft(b, x, 50, 8, 4, i * 5) }
+    if g >= 0.65 { for i in 0..<10 { chain(-25 + Double(i) * 5.6, 22 + noise(i, 1) * 2, 8 + noise(i, 2) * 5, 0) } }
+
+    for y in [6, 7, 14, 15] { for x in -27...27 { a.set(mid + x, y, y % 2 == 0 ? wood[0] : wood[1]) } }
+    for x in stride(from: -24, through: 22, by: 5) {
+        for y in 1...18 { for i in 0...2 { a.set(mid + x + i, y, wood[2 - i]) } }
+        a.set(mid + x + 1, 19, wood[2])
+    }
+    for x in [-28, 26] {
+        for y in 0...20 { for i in 0...2 { a.set(mid + x + i, y, wood[2 - i]) } }
+        for i in -1...3 where abs(x + i) <= 28 { a.set(mid + x + i, 21, i < 1 ? wood[2] : wood[1]) }
+    }
+
+    // the vine, up one picket and along the top
+    let top = 18.0
+    var y = 5.0
+    while climbed > 0, y < 5 + (top - 5) * climbed {
+        a.limb((m - 19 + sin(y * 0.55) * 1.6, y), (m - 19 + sin((y + 1) * 0.55) * 1.6, y + 1), 1.8, 1.8, bark)
+        y += 1
+    }
+    if g > 0.2 {
+        var x = -19.0
+        while x < end {
+            a.limb((m + x, top + sin(x * 0.4) * 1.1), (m + x + 1, top + sin((x + 1) * 0.4) * 1.1), 1.7, 1.6, bark)
+            x += 1
+        }
+    }
+    if g < 0.95 {
+        for i in 0..<Int((top - 5) * climbed / 3) {
+            let d = i % 2 == 0 ? -1.0 : 1, y = 7 + Double(i) * 3
+            for q in 1...3 { a.dot(m - 19 + d * Double(q + 1), y + Double(q) * 0.4, leaf[q == 3 ? 2 : 1]) }
+        }
+    }
+    // the pot
+    for y in 0...4 {
+        let w = y >= 3 ? 6 : 4 + y / 2
+        for x in -w...w { a.set(mid - 19 + x, y, x == w || y == 2 ? 0x7d1226 : x < -w + 2 ? 0xdd4a62 : 0xc41e3a) }
+    }
+    for x in -4...4 { a.set(mid - 19 + x, 5, 0x4a3328) }
+    if g < 0.04 { a.set(mid - 19, 6, leaf[1]) }
+
+    for i in 0..<10 {
+        let x = -24 + Double(i) * 5.4, far = x < -19 ? -19 + (-19 - x) * 2 : x
+        if g > 0.25, far <= end { tuft(x, 20 + noise(i, 7) * 2, 4 + noise(i, 8), 2.6, i * 5 + 70) }
     }
     if g >= 0.65 {
-        for i in 0..<16 {
-            let x = -51 + Double(i) * 6.8
-            chain(b, x, 50 + noise(i, 1) * 3, 14 + noise(i, 2) * 11, 0)
+        // Higher in the middle, with ends of uneven length.
+        func over(_ x: Double) -> Double { 3.2 * (1 - pow(x / 29, 2)) + sin(x * 0.45) * 0.8 }
+        for i in 0..<9 {
+            let x = -22 + Double(i) * 5.5
+            tuft(x, 23 + over(x) * 0.7, 4.2, 2.8, i * 5 + 230)
         }
-    }
-    for i in 0..<12 {
-        let x = -50 + Double(i) * 9.1
-        if inside(x) { tuft(a, x, 50 + noise(i, 7) * 3, 8, 4.5, i * 5 + 70) }
-    }
-    if g >= 0.65 {
-        for i in 0..<17 {
-            let x = -53 + Double(i) * 6.6
-            chain(a, x, 58 + noise(i, 3) * 7 + sin(x * 0.13) * 2.5 - abs(x) * 0.12, 14 + noise(i, 4) * 7, 1)
+        for i in 0..<15 {
+            let x = -26 + Double(i) * 3.75
+            chain(x, 25.5 + over(x) + noise(i, 3) * 1.5, 9 + noise(i, 4) * 4, 1)
         }
-        for i in 0..<7 { tuft(a, -45 + Double(i) * 15 + noise(i, 9) * 4, 60 + noise(i, 10) * 4 - abs(-45 + Double(i) * 15) * 0.12, 4.5, 2.6, i * 5 + 140) }
-        for i in 0..<18 {
-            let x = -54 + Double(i) * 6.4
-            chain(a, x, 53 + noise(i, 5) * 7 + sin(x * 0.13) * 2 - abs(x) * 0.09, [24, 15, 20, 12, 27, 17][i % 6] + noise(i, 6) * 4, 2)
+        for i in 0..<5 {
+            let x = -19 + Double(i) * 9.6 + noise(i, 9) * 3
+            tuft(x, 26.5 + over(x), 2.6, 1.3, i * 5 + 140)
         }
-        for i in 0..<6 { tuft(a, -40 + Double(i) * 16 + noise(i, 8) * 5, 55, 3.6, 1.8, i * 5 + 190) }
+        for i in 0..<14 {
+            let x = -26 + Double(i) * 4
+            chain(x, 22 + over(x) + noise(i, 5) * 2.5, [13, 8, 11, 6, 14, 9, 7][i % 7] + noise(i, 6) * 2, 2)
+        }
+        for i in 0..<3 { tuft(-14 + Double(i) * 13 + noise(i, 8) * 3, 24, 2, 1, i * 5 + 190) }
     }
     if full {
-        for x in [-33, -27, -14, -9, 8, 15, 27, 33] {
-            b.set(mid + x, abs(x) % 5 - 2, 0xbfa8f4)
-            b.set(mid + x + 1, abs(x) % 5 - 2, 0x9a7ee2)
+        for x in [-10, -3, 5, 12, 19] {
+            a.set(mid + x, 0, 0xbfa8f4)
+            a.set(mid + x + 1, 0, 0x9a7ee2)
         }
     }
-    return (b, a)
+    return a
 }
 
 private func glowshroom(_ g: Double, _ night: Bool = false) -> Grid {
