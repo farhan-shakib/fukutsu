@@ -69,6 +69,10 @@ final class Cat {
         var speed = 8.0
         /// Where to go instead of staying `seconds` in place.
         var to: CGFloat?
+        /// These pictures of the clip instead of all of them.
+        var part: [Int]?
+        /// How far the yarn has rolled at each of them.
+        var rolls: [Int] = []
         /// Behind the plant or in front of it. nil is in front, or through the pergola.
         var behind: Bool?
         /// With an exclamation mark above its head.
@@ -101,6 +105,7 @@ final class Cat {
     private var asked = Date()
     private var nags = 0
     private let sign = Sign()
+    private let yarn = Yarn()
 
     private var steps: [Step] = []
     /// Whether the first step has begun.
@@ -249,6 +254,7 @@ final class Cat {
             all.append(("Runs around the plant twice.", { [weak self] in self?.laps(at) ?? [] }))
             all.append(("Naps by the plant.", { [weak self] in self?.nap(at, 8...8) ?? [] }))
         }
+        all.insert(("Plays with a ball of yarn.", { [weak self] in self?.playYarn() ?? [] }), at: 0)
         all.append(("Jumps for joy.", { [weak self] in self.map { [$0.hop(), $0.hop()] } ?? [] }))
         let next = all[tried % all.count]
         tried += 1
@@ -293,6 +299,41 @@ final class Cat {
         return s
     }
 
+    /// Pats a ball of yarn and lies down with it, without leaving his place.
+    private func playYarn() -> [Step] {
+        guard let area else { return [] }
+        /// Sitting sideways, looking at it.
+        func look(_ seconds: ClosedRange<Double>) -> Step {
+            var s = Step.hold(.lieDown, seconds)
+            s.part = [4]
+            return s
+        }
+        /// Both paws on it, down in front with the tail up.
+        func pat(_ times: Int) -> Step {
+            var s = Step.once(.stretch, times: times, speed: 6)
+            (s.part, s.rolls) = ([3, 4, 5, 4], [0, 0, 1, 1])
+            return s
+        }
+        /// Pushes it off as far as his paws go, and pulls it back.
+        func push() -> Step {
+            var s = Step.once(.stretch, speed: 5)
+            (s.part, s.rolls) = ([4, 5, 6, 7, 8, 7, 6, 5], [0, 1, 1, 2, 2, 1, 1, 0])
+            return s
+        }
+        var see = look(1.2...2), down = Step.once(.lieDown)
+        see.first = { [weak self] in
+            guard let self else { return }
+            // With room for it in front of him.
+            if spot.x - area.lowerBound < 60 { facesLeft = false } else if area.upperBound - spot.x < 60 { facesLeft = true }
+            yarn.show(at: CGPoint(x: spot.x, y: floor), left: facesLeft, level: panel?.level ?? .cat)
+        }
+        down.part = [4, 5, 6, 7]
+        var rest = Step.hold(.rest, 5...9)
+        rest.first = { [weak self] in self?.yarn.roll(1) }
+        rest.then = { [weak self] in self?.yarn.hide() }
+        return [see, pat(.random(in: 3...4)), push(), look(0.8...1.6), pat(.random(in: 2...4)), push(), pat(2), look(0.6...1), down, rest, .once(.stretch)]
+    }
+
     /// The plant, if it stands where the cat can walk.
     private var plantSpot: CGFloat? { plant.standing.flatMap { x in area.flatMap { $0.contains(x) ? x : nil } } }
 
@@ -331,11 +372,11 @@ final class Cat {
         }
     }
 
-    private enum Play: CaseIterable { case stroll, wander, dash, wash, scratch, stretch, look, lounge, fish }
+    private enum Play: CaseIterable { case stroll, wander, dash, wash, scratch, stretch, look, lounge, fish, yarn }
 
     /// Awake he is always up to something: short pauses, never the same thing twice in a row.
     private func play() -> [Step] {
-        let often: [Play] = [.stroll, .stroll, .stroll, .wander, .wander, .dash, .dash, .wash, .wash, .stretch, .look, .lounge]
+        let often: [Play] = [.stroll, .stroll, .stroll, .wander, .wander, .dash, .dash, .wash, .wash, .stretch, .look, .lounge, .yarn, .yarn]
             + (CatClip.itch.frames(cat).isEmpty ? [] : [.scratch]) + (plant.hasFish && plantSpot != nil ? [.fish, .fish] : [])
         let next = often.filter { $0 != played }.randomElement() ?? .stroll
         played = next
@@ -350,6 +391,7 @@ final class Cat {
         case .look: return [.once(.idle, times: 2), .once(.meow, speed: 6), pause]
         case .lounge: return [.once(.lieDown), .hold(.rest, 5...12), .once(.stretch)]
         case .fish: return plantSpot.map(watchFish) ?? [pause]
+        case .yarn: return playYarn()
         }
     }
 
@@ -379,6 +421,7 @@ final class Cat {
     }
 
     private func act(_ new: [Step]) {
+        yarn.hide()
         steps = new
         (started, busy) = (false, false)
         began = Date()
@@ -406,7 +449,8 @@ final class Cat {
         if leaping { (leaping, began) = (false, now) }
         if steps.isEmpty { (steps, began, started, busy) = (pass(), now, false, false) }
         if !started { return begin(steps[0]) }
-        let step = steps[0], frames = step.clip.frames(cat)
+        let step = steps[0], all = step.clip.frames(cat)
+        let frames = step.part.map { $0.filter(all.indices.contains).map { all[$0] } } ?? all
         let seconds = step.times > 0 ? Double(frames.count * step.times) / step.speed : step.seconds
         let age = now.timeIntervalSince(began)
 
@@ -426,7 +470,9 @@ final class Cat {
         }
         if age >= seconds { return finish(step) }
         if let still = frames.last {
-            view.show(step.speed == 0 ? still : frames[Int(age * step.speed) % frames.count], flipped: facesLeft)
+            let n = Int(age * step.speed) % frames.count
+            view.show(step.speed == 0 ? still : frames[n], flipped: facesLeft)
+            if step.rolls.indices.contains(n) { yarn.roll(step.rolls[n]) }
         }
         book(step.speed == 0 ? seconds - age : 1 / step.speed)
     }
@@ -498,6 +544,7 @@ final class Cat {
         timer?.invalidate()
         dismiss()
         sign.hide()
+        yarn.hide()
         leaping = false
         panel?.orderOut(nil)
         if held { NSCursor.arrow.set() }
@@ -510,6 +557,7 @@ final class Cat {
     private func grab(_ at: CGPoint) {
         held = true
         leaping = false
+        yarn.hide()
         panel?.level = .cat
         sign.hide()
         (hand, handWas, pull, sway, swaying) = (at, at, 0, 0, 0)
