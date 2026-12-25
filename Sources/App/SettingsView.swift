@@ -4,73 +4,113 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @EnvironmentObject private var store: Store
     @State private var restoring: URL?
+    @State private var tab = Tab.general
+
+    private enum Tab: String, CaseIterable { case general = "General", dates = "Dates", mascot = "Mascot", backup = "Backup" }
 
     var body: some View {
-        let folder = store.data.settings.backupFolder
         ScrollView {
-        VStack(alignment: .leading, spacing: 26) {
-            PageTitle("Settings")
-            part("Startup") { LoginItemToggle() }
-            part("Menu bar") {
-                Toggle("Show what's left today in the menu bar", isOn: Binding(
-                    get: { store.data.settings.hideMenuBar != true },
-                    set: { on in store.arrange { $0.settings.hideMenuBar = on ? nil : true } }))
-                    .toggleStyle(.switch).controlSize(.small)
-            }
-            part("Dates") {
-                Picker("Show", selection: Binding(get: { store.data.settings.dates },
-                                                  set: { d in store.arrange { $0.settings.dates = d } })) {
-                    Text("Hijri date only").tag(AppSettings.Dates.hijri)
-                    Text("Gregorian date only").tag(AppSettings.Dates.gregorian)
-                    Text("Both dates").tag(AppSettings.Dates.both)
-                }
-                .pickerStyle(.menu).fixedSize()
-                if store.data.settings.dates == .both {
-                    Picker("Main date", selection: Binding(
-                        get: { store.data.settings.hijriFirst == true },
-                        set: { on in store.arrange { $0.settings.hijriFirst = on ? true : nil } })) {
-                        Text("Hijri").tag(true)
-                        Text("Gregorian").tag(false)
-                    }
-                    .pickerStyle(.segmented).fixedSize()
-                }
-                if let h = store.data.settings.hijri(store.today) {
-                    let offset = store.data.settings.hijriOffset ?? Hijri.usualOffset()
-                    Stepper(value: Binding(get: { offset }, set: { n in store.arrange { $0.settings.hijriOffset = n } }), in: -3...3) {
-                        Text("Hijri date today: \(h.text)").fontWeight(.medium)
-                    }
-                    Text("\(offset == 0 ? "Same as" : "\(abs(offset)) \(abs(offset) == 1 ? "day" : "days") \(offset < 0 ? "behind" : "ahead of")") the Saudi calendar. If your local moon sighting differs, use the arrows until today's date is right.")
-                        .foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 26) {
+                PageTitle("Settings")
+                Picker("Settings", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue) } }
+                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                switch tab {
+                case .general: general
+                case .dates: dates
+                case .mascot: mascot
+                case .backup: backup
                 }
             }
-            part("Backup") {
-                Text(folder.map { "A copy is saved every day you use Fukutsu in \(($0 as NSString).abbreviatingWithTildeInPath). The newest 30 are kept." }
-                     ?? "Backup is off. Choose a folder to save a copy there every day you use Fukutsu. A folder in iCloud Drive or on another disk also protects you if this Mac is lost.")
-                    .fixedSize(horizontal: false, vertical: true)
-                if let p = store.backupProblem {
-                    Label(p, systemImage: "exclamationmark.triangle").foregroundStyle(Color.brand).fixedSize(horizontal: false, vertical: true)
-                } else if folder != nil, let d = store.lastBackup {
-                    Text("Last checked \(d.formatted(date: .omitted, time: .shortened))").foregroundStyle(Color.quiet)
-                }
-                HStack {
-                    Button(folder == nil ? "Choose Folder…" : "Change Folder…", action: choose)
-                    if folder != nil {
-                        Button("Back Up Now") { store.backUp() }
-                        Button("Turn Off") { store.arrange { $0.settings.backupFolder = nil } }
-                    }
-                    Spacer()
-                    Button("Restore…", action: pickBackup)
-                }
-            }
-        }
-        .font(.system(size: 13))
-        .frame(maxWidth: 680, alignment: .leading)
-        .padding(.horizontal, 40).padding(.top, 48).padding(.bottom, 32)
-        .frame(maxWidth: .infinity, alignment: .leading)
+            .font(.system(size: 13))
+            .frame(maxWidth: 680, alignment: .leading)
+            .padding(.horizontal, 40).padding(.top, 48).padding(.bottom, 32)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .confirmationDialog("Restore “\(restoring?.lastPathComponent ?? "")”?", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), presenting: restoring) { url in
             Button("Restore") { store.restore(from: url) }
         } message: { _ in Text("This replaces your current tasks and history. A copy of the current ones is kept in Fukutsu's data folder.") }
+    }
+
+    @ViewBuilder private var general: some View {
+        part("Startup") { LoginItemToggle() }
+        part("Menu bar") {
+            Toggle("Show what's left today in the menu bar", isOn: Binding(
+                get: { store.data.settings.hideMenuBar != true },
+                set: { on in store.arrange { $0.settings.hideMenuBar = on ? nil : true } }))
+                .toggleStyle(.switch).controlSize(.small)
+        }
+    }
+
+    private var dates: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Picker("Show", selection: Binding(get: { store.data.settings.dates },
+                                              set: { d in store.arrange { $0.settings.dates = d } })) {
+                Text("Hijri date only").tag(AppSettings.Dates.hijri)
+                Text("Gregorian date only").tag(AppSettings.Dates.gregorian)
+                Text("Both dates").tag(AppSettings.Dates.both)
+            }
+            .pickerStyle(.menu).fixedSize()
+            if store.data.settings.dates == .both {
+                Picker("Main date", selection: Binding(
+                    get: { store.data.settings.hijriFirst == true },
+                    set: { on in store.arrange { $0.settings.hijriFirst = on ? true : nil } })) {
+                    Text("Hijri").tag(true)
+                    Text("Gregorian").tag(false)
+                }
+                .pickerStyle(.segmented).fixedSize()
+            }
+            if let h = store.data.settings.hijri(store.today) {
+                let offset = store.data.settings.hijriOffset ?? Hijri.usualOffset()
+                Stepper(value: Binding(get: { offset }, set: { n in store.arrange { $0.settings.hijriOffset = n } }), in: -3...3) {
+                    Text("Hijri date today: \(h.text)").fontWeight(.medium)
+                }
+                Text("\(offset == 0 ? "Same as" : "\(abs(offset)) \(abs(offset) == 1 ? "day" : "days") \(offset < 0 ? "behind" : "ahead of")") the Saudi calendar. If your local moon sighting differs, use the arrows until today's date is right.")
+                    .foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    @ViewBuilder private var mascot: some View {
+        part("Cat") {
+            Toggle("Show the cat", isOn: Binding(
+                get: { store.data.settings.showCat == true },
+                set: { on in store.arrange { $0.settings.showCat = on ? true : nil } }))
+                .toggleStyle(.switch).controlSize(.small)
+            Text("It lives at the bottom of your screen, wakes up as you tick things off, and tells you when a task is due.")
+                .foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+            if store.data.settings.showCat == true { CatPicker() }
+        }
+        part("Cherry tree") {
+            Toggle("Show the tree", isOn: Binding(
+                get: { store.data.settings.showTree == true },
+                set: { on in store.arrange { $0.settings.showTree = on ? true : nil } }))
+                .toggleStyle(.switch).controlSize(.small)
+            Text("It grows with every day you finish something, and blooms as today's tasks get done. Drag it by its pot.")
+                .foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var backup: some View {
+        let folder = store.data.settings.backupFolder
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(folder.map { "A copy is saved every day you use Fukutsu in \(($0 as NSString).abbreviatingWithTildeInPath). The newest 30 are kept." }
+                 ?? "Backup is off. Choose a folder to save a copy there every day you use Fukutsu. A folder in iCloud Drive or on another disk also protects you if this Mac is lost.")
+                .fixedSize(horizontal: false, vertical: true)
+            if let p = store.backupProblem {
+                Label(p, systemImage: "exclamationmark.triangle").foregroundStyle(Color.brand).fixedSize(horizontal: false, vertical: true)
+            } else if folder != nil, let d = store.lastBackup {
+                Text("Last checked \(d.formatted(date: .omitted, time: .shortened))").foregroundStyle(Color.quiet)
+            }
+            HStack {
+                Button(folder == nil ? "Choose Folder…" : "Change Folder…", action: choose)
+                if folder != nil {
+                    Button("Back Up Now") { store.backUp() }
+                    Button("Turn Off") { store.arrange { $0.settings.backupFolder = nil } }
+                }
+                Spacer()
+                Button("Restore…", action: pickBackup)
+            }
+        }
     }
 
     private func part(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {

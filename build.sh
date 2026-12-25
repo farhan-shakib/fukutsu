@@ -38,6 +38,7 @@ cp $OBJ/Fukutsu $APP/Contents/MacOS/
 cp $OBJ/AppIcon.icns $APP/Contents/Resources/
 cp Support/App-Info.plist $APP/Contents/Info.plist
 cp LICENSE.md NOTICE.md $APP/Contents/Resources/
+cp -R Support/Cat $APP/Contents/Resources/
 if (( WIDGET )); then
   mkdir -p $EXT/Contents/MacOS
   cp $OBJ/ToDoWidget $EXT/Contents/MacOS/

@@ -150,6 +150,14 @@ struct AppSettings: Codable, Equatable {
     var backupFolder: String?
     var reviewReminder: Bool?
     var hideMenuBar: Bool?
+    /// The cat at the bottom of the screen.
+    var showCat: Bool?
+    /// Which cat it is, 1 to 6. nil is the first, ginger one.
+    var cat: Int?
+    /// The cherry tree at the bottom of the screen.
+    var showTree: Bool?
+    /// Where it stands, from 0 at the left edge to 1 at the right.
+    var treeAt: Double?
     var hideHijri: Bool?
     /// Shows only the Islamic date. Ignored while that one is hidden.
     var hideGregorian: Bool?

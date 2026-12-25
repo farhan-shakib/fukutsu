@@ -16,6 +16,8 @@ final class Store: ObservableObject {
     @Published var problem: String?
     /// False when stored data couldn't be read or set aside: never write over it.
     private var canSave = true
+    private var cat: Cat?
+    private var tree: Tree?
 
     init() {
         do {
@@ -43,6 +45,12 @@ final class Store: ObservableObject {
         }
         Reminders.sync(data, stats: stats)
         WidgetCenter.shared.reloadAllTimelines()
+        // Their windows need the app to have finished starting.
+        DispatchQueue.main.async {
+            let tree = Tree(store: self)
+            self.tree = tree
+            self.cat = Cat(store: self, tree: tree)
+        }
     }
 
     private func refreshDay() {

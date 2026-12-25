@@ -225,6 +225,43 @@ tinted.color = .pink; check(colored.color(tinted) == .pink, "own color wins")
 check((try? JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(colored))) == colored, "color and unit are saved")
 check(migrated?.tasks.first?.entries.count == 1 && migrated?.groups == [], "version 1 files still load")
 
+// The cat
+let catStats = Stats(today: today)
+func cat(_ tasks: [TaskItem], _ change: (inout AppData) -> Void = { _ in }) -> AppData { var d = AppData(tasks: tasks); change(&d); return d }
+let at9 = task().with { $0.reminder = ReminderTime(hour: 9, minute: 0); $0.time = TimeRange(start: 600, end: 660) }
+let at10 = task().with { $0.time = TimeRange(start: 600, end: 660) }
+let ticked = task(.check, [today: 1])
+func bringsUp(_ d: AppData, _ minute: Int, _ later: [UUID: Int] = [:]) -> [UUID] { CatPlan.due(d, stats: Stats(today: today, paused: d.paused), minute: minute, later: later).map(\.id) }
+check(CatPlan.mood(cat([task(), task()]), stats: catStats) == .asleep, "cat sleeps until something is done")
+check(CatPlan.mood(cat([task(), ticked]), stats: catStats) == .awake, "cat wakes at the first tick")
+check(CatPlan.mood(cat([task(.count, target: 5, [today: 2])]), stats: catStats) == .awake, "a started number wakes the cat")
+check(CatPlan.mood(cat([ticked]), stats: catStats) == .finished, "cat is happy when all is done")
+check(CatPlan.mood(cat([ticked]) { $0.todos = [Todo(name: "A", created: today, due: today)] }, stats: catStats) == .awake, "an open one-off task counts for the cat")
+check(CatPlan.mood(cat([]), stats: catStats) == .awake, "nothing asked, nothing to celebrate")
+check(CatPlan.mood(cat([ticked]) { $0.paused[today] = .sick }, stats: Stats(today: today, paused: [today: .sick])) == .asleep, "cat sleeps on a paused day")
+check(bringsUp(cat([at9]), 539).isEmpty && bringsUp(cat([at9]), 540) == [at9.id], "due at its reminder")
+check(bringsUp(cat([at10]), 599).isEmpty && bringsUp(cat([at10]), 600) == [at10.id], "due at its block without a reminder")
+check(bringsUp(cat([at9]), 600).isEmpty, "not brought up an hour later")
+check(bringsUp(cat([at9]), 545, [at9.id: 550]).isEmpty && bringsUp(cat([at9]), 700, [at9.id: 550]) == [at9.id], "Later brings it back")
+check(bringsUp(cat([at10, at9.with { $0.reminder = ReminderTime(hour: 9, minute: 30) }]), 600) == [at9.id, at10.id], "earliest first")
+check(bringsUp(cat([at9.with { $0.set(1, on: today) }]), 540).isEmpty && bringsUp(cat([at9.with { $0.skip(today) }]), 540).isEmpty
+    && bringsUp(cat([at9]) { $0.paused[today] = .resting }, 540).isEmpty, "done, skipped and paused stay quiet")
+check(bringsUp(cat([]) { $0.todos = [Todo(name: "A", created: today, due: today, reminder: ReminderTime(hour: 9, minute: 0))] }, 540).count == 1, "one-off tasks are brought up too")
+
+check(CatPlan.tally(cat([task(), ticked]) { $0.todos = [Todo(name: "A", created: today, due: today), Todo(name: "B", created: today, done: today)] }, stats: catStats) == (2, 2), "the cat counts tasks and one-off tasks, done and left")
+check(CatPlan.hops(done: 1, left: 3) == 1 && CatPlan.hops(done: 2, left: 1) == 2 && CatPlan.hops(done: 1, left: 1) == 1 && CatPlan.hops(done: 5, left: 0) == 2, "happier near the end of the day")
+
+// The tree
+let grown = cat([task(.check, [today: 1, "2026-12-20": 1]), task(.count, target: 5, ["2026-12-20": 5, "2026-12-19": 2])]) { $0.todos = [Todo(name: "A", created: today, done: "2026-12-18")] }
+check(TreePlan.days(grown) == 3, "the tree counts days with something finished, once each")
+check(TreePlan.size(days: 0) == 0.05 && TreePlan.size(days: 365) == 1 && TreePlan.size(days: 900) == 1, "a seed at first, full after a year")
+check((0..<400).allSatisfy { TreePlan.size(days: $0) <= TreePlan.size(days: $0 + 1) }, "the tree never shrinks as days are added")
+check(TreePlan.bloom(cat([task(), task()]), stats: catStats) == 0 && TreePlan.bloom(cat([task(), ticked]), stats: catStats) == 0.5
+    && TreePlan.bloom(cat([ticked]), stats: catStats) == 1, "blossoms follow today's tasks")
+check(TreePlan.bloom(cat([ticked]) { $0.todos = [Todo(name: "A", created: today, due: today)] }, stats: catStats) == 0.5, "one-off tasks count for the blossoms")
+check(TreePlan.bloom(cat([task()]) { $0.paused[today] = .sick }, stats: Stats(today: today, paused: [today: .sick])) == 0.5
+    && TreePlan.bloom(cat([]), stats: catStats) == 0.5, "a paused or empty day isn't bare")
+
 setenv("TODO_DATA_DIR", NSTemporaryDirectory() + "todo-test-\(UUID().uuidString)", 1)
 do {
     check(try Storage.load() == nil, "no file loads as nothing")

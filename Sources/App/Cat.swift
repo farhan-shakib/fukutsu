@@ -1,0 +1,587 @@
+import SwiftUI
+import Combine
+
+/// The main window, opened from places that have no SwiftUI environment.
+@MainActor
+enum MainWindow {
+    static var open: (() -> Void)?
+    static var isShown: Bool { NSApp.windows.contains { $0.identifier?.rawValue.hasPrefix("main") == true && ($0.isVisible || $0.isMiniaturized) } }
+    static func show() {
+        open?()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+/// The cats' pictures: rows of 50 × 50 frames, with the cat standing on row 31.
+enum CatClip: String {
+    case idle = "Idle", itch = "Itch", lieDown = "LieDown", lickPaw = "LickPaw", lickLeg = "LickLeg", meow = "Meow"
+    case run = "Run", sit = "Sit", rest = "Rest", sleep = "Sleep", stretch = "Stretch", walk = "Walk"
+
+    /// The part of a frame that any cat draws in. The cat is in the middle of it.
+    static let size = CGSize(width: 30, height: 17)
+    @MainActor private static var loaded: [String: [CGImage]] = [:]
+
+    /// Empty when that cat doesn't have the clip: the third one never scratches.
+    @MainActor func frames(_ cat: Int) -> [CGImage] {
+        let key = "\(cat)/\(rawValue)"
+        if let f = Self.loaded[key] { return f }
+        var out: [CGImage] = []
+        if let url = Bundle.main.url(forResource: rawValue, withExtension: "png", subdirectory: "Cat/\(cat)"),
+           let data = try? Data(contentsOf: url), let sheet = NSBitmapImageRep(data: data)?.cgImage {
+            out = (0..<sheet.width / 50).compactMap {
+                sheet.cropping(to: CGRect(origin: CGPoint(x: $0 * 50 + 10, y: 15), size: Self.size))
+            }
+        }
+        Self.loaded[key] = out
+        return out
+    }
+
+    /// Held by the nape: the feet swung from 3 pixels behind to 3 ahead, each with two poses of the legs.
+    /// Drawn by Support/hang.swift.
+    static let hangSize = CGSize(width: 26, height: 26)
+    /// The nape's middle from the left, and the row of the hind paws from the bottom.
+    static let nape: CGFloat = 12, paws: CGFloat = 4
+    @MainActor static func hanging(_ cat: Int, sway: Int, pose: Int) -> CGImage? {
+        let key = "\(cat)/Hang"
+        if loaded[key] == nil {
+            var out: [CGImage] = []
+            if let url = Bundle.main.url(forResource: "Hang", withExtension: "png", subdirectory: "Cat/\(cat)"),
+               let data = try? Data(contentsOf: url), let sheet = NSBitmapImageRep(data: data)?.cgImage {
+                out = (0..<14).compactMap { sheet.cropping(to: CGRect(origin: CGPoint(x: $0 * 26, y: 0), size: hangSize)) }
+            }
+            loaded[key] = out
+        }
+        let n = (max(-3, min(3, sway)) + 3) * 2 + pose
+        return loaded[key].flatMap { n < $0.count ? $0[n] : nil }
+    }
+}
+
+/// A cat that lives along the bottom of the screen, shows how the day is going
+/// and brings up tasks when they are due.
+@MainActor
+final class Cat {
+    private struct Step {
+        var clip: CatClip
+        var seconds = 0.0
+        /// The whole clip this many times over, instead of `seconds`.
+        var times = 0
+        /// Frames a second; 0 holds the last frame.
+        var speed = 8.0
+        /// Where to go instead of staying `seconds` in place.
+        var to: CGFloat?
+        /// Behind the tree instead of in front of it.
+        var behind = false
+        /// With an exclamation mark above its head.
+        var alert = false
+        var first: (() -> Void)?
+        var then: (() -> Void)?
+
+        static func once(_ clip: CatClip, times: Int = 1, speed: Double = 8) -> Step {
+            Step(clip: clip, times: times, speed: speed)
+        }
+        static func hold(_ clip: CatClip, _ seconds: ClosedRange<Double>) -> Step {
+            Step(clip: clip, seconds: .random(in: seconds), speed: 0)
+        }
+    }
+
+    private static let scale: CGFloat = 3
+    private static let size = CGSize(width: CatClip.size.width * scale, height: CatClip.size.height * scale)
+    private static let hangSize = CGSize(width: CatClip.hangSize.width * scale, height: CatClip.hangSize.height * scale)
+
+    private unowned let store: Store
+    private let tree: Tree
+    private var watch: Set<AnyCancellable> = []
+    private var clock: Timer?
+
+    private var panel: NSPanel?
+    private let view = PixelView(size: size, label: "Fukutsu's cat")
+    private var bubble: NSPanel?
+    /// Where the bubble stays while the cat paces under it.
+    private var post: CGFloat = 0
+    private var asked = Date()
+    private var nags = 0
+    private let sign = Sign()
+
+    private var steps: [Step] = []
+    /// Whether the first step has begun.
+    private var started = false
+    /// In the middle of something that a new task or another tick shouldn't cut short.
+    private var busy = false
+    private var began = Date()
+    private var last = Date()
+    private var timer: Timer?
+    private var facesLeft = true
+    /// Which of the six it is.
+    private var cat = 1
+    /// The middle of the cat's feet.
+    private var spot = CGPoint.zero
+    private var fall: CGFloat = 0
+    private var leaping = false
+    private var held = false
+    /// The hand that holds it, and how fast that moves sideways.
+    private var hand = CGPoint.zero
+    private var handWas = CGPoint.zero
+    private var pull: CGFloat = 0
+    /// How far its feet swing to the right, in pixels of the picture, and how fast.
+    private var sway: CGFloat = 0
+    private var swaying: CGFloat = 0
+    private var played: Play?
+    /// How many things it still does before the next nap under the tree.
+    private var playful = 0
+
+    private var mood: CatPlan.Mood?
+    private var done: Int?
+    private var item: Timetable.Item?
+    private var later: [UUID: Int] = [:]
+    private var day = ""
+
+    init(store: Store, tree: Tree) {
+        self.store = store
+        self.tree = tree
+        // The published value arrives before the change itself, so look on the next turn.
+        store.objectWillChange.receive(on: RunLoop.main).sink { [weak self] in self?.look() }.store(in: &watch)
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.settle() } }.store(in: &watch)
+        let c = Timer(timeInterval: 15, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
+        c.tolerance = 5
+        RunLoop.main.add(c, forMode: .common)
+        clock = c
+        look()
+    }
+
+    // MARK: What it knows
+
+    private func look() {
+        guard store.data.settings.showCat == true else { return leave() }
+        let chosen = store.data.settings.cat ?? 1
+        let changed = cat != chosen
+        cat = chosen
+        if panel == nil { arrive() } else if changed, !held { tick() }
+        if day != store.today { (day, later, done) = (store.today, [:], nil) }
+
+        let now = CatPlan.mood(store.data, stats: store.stats)
+        let before = mood
+        mood = now
+        let tally = CatPlan.tally(store.data, stats: store.stats), more = tally.done > done ?? .max
+        done = tally.done
+        if let shown = item, !CatPlan.open(store.data, stats: store.stats).contains(where: { $0.id == shown.id }) { dismiss() }
+        if now != .asleep, more, now != .finished || before == .finished {
+            cheer(CatPlan.hops(done: tally.done, left: tally.left), asleep: before == .asleep)
+        } else if before != now {
+            react(from: before, to: now)
+        }
+        if item == nil, !busy, let next = CatPlan.due(store.data, stats: store.stats, minute: TimeRange.minutes(Date()), later: later).first {
+            bringUp(next, asleep: before != .awake && before != .finished)
+        }
+    }
+
+    private func react(from before: CatPlan.Mood?, to now: CatPlan.Mood) {
+        guard item == nil else { return }
+        switch now {
+        case .asleep: act(before == nil ? [] : [.once(.lieDown)])
+        case .awake: act(before == .asleep ? [.once(.stretch)] : [])
+        case .finished:
+            guard before != nil, let area else { return act([]) }
+            let up = (before == .asleep ? [.once(.stretch)] : []) + [hop()]
+            if let tree = treeSpot {
+                // Around it twice, behind the trunk and back in front, then a nap.
+                let sides = [max(area.lowerBound, tree - 120), min(area.upperBound, tree + 120)]
+                let (near, far) = spot.x < tree ? (sides[0], sides[1]) : (sides[1], sides[0])
+                var back = go(.run, far)
+                back.behind = true
+                act(up + [go(.run, near), back, go(.run, near), back, go(.run, near), hop()] + nap(tree))
+                playful = 3
+            } else {
+                // A lap to the far side and back towards the middle.
+                let far = spot.x < (area.lowerBound + area.upperBound) / 2 ? area.upperBound : area.lowerBound
+                act(up + [go(.run, far), go(.run, (area.lowerBound + area.upperBound) / 2), .once(.lieDown)])
+            }
+            busy = true
+        }
+    }
+
+    /// For a finished task. Several in a row are one celebration.
+    private func cheer(_ hops: Int, asleep: Bool) {
+        guard !busy, item == nil || bubble != nil else { return }
+        let dash = hops > 1 && item == nil ? [away(.run, 200...350), .hold(.sit, 1.5...3)] : []
+        act((asleep ? [.once(.stretch)] : []) + (0..<hops).map { _ in hop() } + dash)
+        busy = true
+    }
+
+    /// Turns away from the pointer and lies down for a moment.
+    private func sulk() {
+        var down = Step.once(.lieDown)
+        down.first = { [weak self] in
+            guard let self else { return }
+            facesLeft = NSEvent.mouseLocation.x > spot.x
+        }
+        act([down, .hold(.rest, 5...8)] + (mood == .asleep ? [] : [.once(.stretch)]))
+        busy = true
+    }
+
+    /// A jump on the spot, with a heart.
+    private func hop() -> Step {
+        var s = Step(clip: .idle, seconds: 0.15, speed: 0)
+        s.first = { [weak self] in
+            guard let self else { return }
+            sign.show(.heart)
+            guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return place() }
+            leaping = true
+            fall = -470
+            spot.y = floor + 1
+            place()
+        }
+        return s
+    }
+
+    /// The tree, if it stands where the cat can walk.
+    private var treeSpot: CGFloat? { tree.standing.flatMap { x in area.flatMap { $0.contains(x) ? x : nil } } }
+
+    /// Beside the pot, on the side with more room.
+    private func nap(_ tree: CGFloat) -> [Step] {
+        guard let area else { return [] }
+        let left = tree - area.lowerBound > area.upperBound - tree
+        return [go(.walk, tree + (left ? -78 : 78)), .once(.lieDown), .hold(.sleep, 60...180), .once(.stretch)]
+    }
+
+    private func bringUp(_ next: Timetable.Item, asleep: Bool) {
+        guard let area else { return }
+        item = next
+        let x = spot.x + max(-240, min(240, (area.lowerBound + area.upperBound) / 2 - spot.x))
+        var hurry = go(.run, x), meow = Step.once(.meow, times: 2, speed: 6)
+        (hurry.alert, meow.alert) = (true, true)
+        meow.then = { [weak self] in self?.speak() }
+        act((asleep ? [.once(.stretch)] : []) + [hurry, meow])
+    }
+
+    /// What to do when there is nothing left to do.
+    private func pass() -> [Step] {
+        if item != nil, bubble != nil, nags < CatPlan.nags, Date().timeIntervalSince(asked) > Double(nags + 1) * CatPlan.nag * 60 {
+            nags += 1
+            return [go(.walk, post - 80), go(.walk, post + 80), go(.walk, post), .once(.meow, times: 3, speed: 6)]
+        }
+        // Stays by its bubble.
+        if item != nil { return [.hold(.sit, 3...6), [.once(.meow, times: 2, speed: 6), .once(.lickPaw, times: 3, speed: 6), .once(.idle, times: 2)].randomElement()!] }
+        switch mood ?? .asleep {
+        case .asleep: return [.hold(.sleep, 600...900)]
+        case .finished:
+            guard let tree = treeSpot, playful == 0 else { playful = max(0, playful - 1); return play() }
+            playful = 3
+            return nap(tree)
+        case .awake: return play()
+        }
+    }
+
+    private enum Play: CaseIterable { case stroll, wander, dash, wash, scratch, stretch, look, lounge }
+
+    /// Awake he is always up to something: short pauses, never the same thing twice in a row.
+    private func play() -> [Step] {
+        let often: [Play] = [.stroll, .stroll, .stroll, .wander, .wander, .dash, .dash, .wash, .wash, .stretch, .look, .lounge]
+            + (CatClip.itch.frames(cat).isEmpty ? [] : [.scratch])
+        let next = often.filter { $0 != played }.randomElement() ?? .stroll
+        played = next
+        let pause = Step.hold(.sit, 1.5...4)
+        switch next {
+        case .stroll: return [away(.walk, 120...420), pause]
+        case .wander: return [away(.walk, 80...200), .once(.idle), away(.walk, 80...260), pause]
+        case .dash: return [away(.run, 300...800), .once(.idle), pause]
+        case .wash: return [.once(.lickPaw, times: 4, speed: 6), .once(.lickLeg, times: 3, speed: 6), pause]
+        case .scratch: return [.once(.itch, times: 8, speed: 10), pause]
+        case .stretch: return [.once(.stretch), .once(.idle)]
+        case .look: return [.once(.idle, times: 2), .once(.meow, speed: 6), pause]
+        case .lounge: return [.once(.lieDown), .hold(.rest, 5...12), .once(.stretch)]
+        }
+    }
+
+    /// Some way off to either side, turning around where the screen ends.
+    private func away(_ clip: CatClip, _ far: ClosedRange<CGFloat>) -> Step {
+        guard let area else { return go(clip, spot.x) }
+        let by = CGFloat.random(in: far), left = spot.x - by >= area.lowerBound, right = spot.x + by <= area.upperBound
+        let goLeft = left == right ? Bool.random() : left
+        return go(clip, spot.x + (goLeft ? -by : by))
+    }
+
+    // MARK: Moving
+
+    /// Where its middle can be on the screen it is on.
+    private var area: ClosedRange<CGFloat>? {
+        guard let f = screen?.visibleFrame else { return nil }
+        let half = Self.size.width / 2
+        return f.minX + half...max(f.minX + half, f.maxX - half)
+    }
+
+    private var screen: NSScreen? { NSScreen.screens.first { $0.frame.insetBy(dx: -1, dy: -1).contains(spot) } ?? NSScreen.main ?? NSScreen.screens.first }
+    private var floor: CGFloat { screen?.visibleFrame.minY ?? 0 }
+
+    private func go(_ clip: CatClip, _ x: CGFloat) -> Step {
+        Step(clip: clip, speed: clip == .run ? 14 : 9, to: area.map { min($0.upperBound, max($0.lowerBound, x)) } ?? x)
+    }
+
+    private func act(_ new: [Step]) {
+        steps = new
+        (started, busy) = (false, false)
+        began = Date()
+        last = began
+        tick()
+    }
+
+    /// Draws the moment and books the next one. Holding still costs nothing.
+    private func tick() {
+        timer?.invalidate()
+        guard panel != nil else { return }
+        let now = Date(), passed = min(0.1, now.timeIntervalSince(last))
+        last = now
+        if held { return swing(passed) }
+
+        if spot.y > floor + 0.5 {
+            fall += 2600 * passed
+            spot.y = max(floor, spot.y - fall * passed)
+            let run = CatClip.run.frames(cat)
+            if leaping, run.count > 4 { view.show(run[fall < -150 ? 1 : fall < 150 ? 2 : 4], flipped: facesLeft) }
+            place()
+            return book(1.0 / 60)
+        }
+        fall = 0
+        if leaping { (leaping, began) = (false, now) }
+        if steps.isEmpty { (steps, began, started, busy) = (pass(), now, false, false) }
+        if !started { return begin(steps[0]) }
+        let step = steps[0], frames = step.clip.frames(cat)
+        let seconds = step.times > 0 ? Double(frames.count * step.times) / step.speed : step.seconds
+        let age = now.timeIntervalSince(began)
+
+        if let to = step.to {
+            let stride = CGFloat((step.clip == .run ? 420 : 70) * passed), left = to - spot.x
+            // With Reduce Motion on, it is simply there.
+            let there = abs(left) <= max(stride, 0.5) || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            if abs(left) > 0.5 { facesLeft = left < 0 }
+            spot.x = there ? to : spot.x + (left < 0 ? -stride : stride)
+            place()
+            if there { return finish(step) }
+            if !frames.isEmpty { view.show(frames[Int(age * step.speed) % frames.count], flipped: facesLeft) }
+            return book(1.0 / 30)
+        }
+        if age >= seconds { return finish(step) }
+        if let still = frames.last {
+            view.show(step.speed == 0 ? still : frames[Int(age * step.speed) % frames.count], flipped: facesLeft)
+        }
+        book(step.speed == 0 ? seconds - age : 1 / step.speed)
+    }
+
+    private func begin(_ step: Step) {
+        started = true
+        // The tree is one level below the cat.
+        let level = NSWindow.Level(NSWindow.Level.floating.rawValue - (step.behind ? 2 : 0))
+        if panel?.level != level { panel?.level = level }
+        if step.alert { if sign.kind != .alert { sign.show(.alert) } } else if sign.kind == .alert { sign.hide() }
+        step.first?()
+        place()
+        book(0)
+    }
+
+    private func finish(_ step: Step) {
+        steps.removeFirst()
+        started = false
+        began = Date()
+        step.then?()
+        book(0)
+    }
+
+    private func book(_ seconds: Double) {
+        timer?.invalidate()
+        let t = Timer(timeInterval: seconds, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
+        if seconds > 5 { t.tolerance = 2 }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    private func place() {
+        panel?.setFrameOrigin(NSPoint(x: spot.x - Self.size.width / 2, y: spot.y))
+        sign.place(CGPoint(x: spot.x + (facesLeft ? -24 : 24), y: spot.y + Self.size.height + 3))
+        placeBubble()
+    }
+
+    /// Back onto the floor after the Dock or the screens changed.
+    private func settle() {
+        guard panel != nil, !held, let area else { return }
+        spot.x = min(area.upperBound, max(area.lowerBound, spot.x))
+        if spot.y < floor { spot.y = floor }
+        post = spot.x
+        place()
+        carryOn()
+    }
+
+    /// After an interruption. If it was on its way with a task, the bubble still has to come.
+    private func carryOn() {
+        if item != nil, bubble == nil { speak() }
+        act([])
+    }
+
+    // MARK: Windows
+
+    private func arrive() {
+        guard let f = NSScreen.main?.visibleFrame else { return }
+        spot = CGPoint(x: f.minX + f.width * 0.8, y: f.minY)
+        view.onGrab = { [weak self] in self?.grab($0) }
+        view.onDrag = { [weak self] by in self?.drag(by) }
+        view.onDrop = { [weak self] in self?.drop() }
+        panel = NSPanel.floating(view)
+        place()
+        panel?.orderFrontRegardless()
+    }
+
+    private func leave() {
+        guard panel != nil else { return }
+        timer?.invalidate()
+        dismiss()
+        sign.hide()
+        leaping = false
+        panel?.orderOut(nil)
+        if held { NSCursor.arrow.set() }
+        view.setFrameSize(Self.size)
+        (panel, mood, steps, held) = (nil, nil, [], false)
+    }
+
+    // MARK: Being held
+
+    private func grab(_ at: CGPoint) {
+        held = true
+        leaping = false
+        panel?.level = .floating
+        sign.hide()
+        (hand, handWas, pull, sway, swaying) = (at, at, 0, 0, 0)
+        began = Date()
+        last = began
+        tick()
+    }
+
+    private func drag(_ by: CGSize) {
+        guard held else { return }
+        hand.x += by.width
+        hand.y += by.height
+        NSCursor.closedHand.set()
+        hang()
+    }
+
+    /// The feet trail behind the hand, swing on when it stops, and settle.
+    private func swing(_ passed: Double) {
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if passed > 0, !still {
+            let t = CGFloat(passed)
+            pull += ((hand.x - handWas.x) / t - pull) * min(1, t * 14)
+            let rest = max(-3.4, min(3.4, -pull / 220))
+            swaying += (110 * (rest - sway) - 5 * swaying) * t
+            sway = max(-3.4, min(3.4, sway + swaying * t))
+        }
+        handWas = hand
+        // Paddles while it is swung about, and gives a little kick now and then.
+        let beat = Int(Date().timeIntervalSince(began) * 6), kicks = abs(swaying) > 8 || beat % 18 > 13
+        let feet = Int(sway.rounded())
+        if let image = CatClip.hanging(cat, sway: facesLeft ? -feet : feet, pose: kicks && !still ? beat % 2 : 0) { view.show(image, flipped: facesLeft) }
+        NSCursor.closedHand.set()
+        hang()
+        book(1.0 / 60)
+    }
+
+    /// With its nape in the hand.
+    private func hang() {
+        let s = Self.hangSize, nape = CatClip.nape * Self.scale
+        let corner = NSPoint(x: hand.x - (facesLeft ? s.width - nape : nape), y: hand.y - s.height + Self.scale)
+        spot = CGPoint(x: corner.x + s.width / 2, y: corner.y + CatClip.paws * Self.scale)
+        panel?.setFrame(NSRect(origin: corner, size: s), display: true)
+        placeBubble()
+    }
+
+    private func drop() {
+        guard held else { return }
+        held = false
+        NSCursor.arrow.set()
+        if let area { spot.x = min(area.upperBound, max(area.lowerBound, spot.x)) }
+        spot.y = max(floor, spot.y)
+        fall = 0
+        post = spot.x
+        panel?.setContentSize(Self.size)
+        place()
+        if let f = CatClip.idle.frames(cat).first { view.show(f, flipped: facesLeft) }
+        carryOn()
+    }
+
+    // MARK: Speaking
+
+    private func speak() {
+        guard let item, bubble == nil else { return }
+        let counts = if case .task(let t) = item { t.kind == .count } else { false }
+        let body = CatBubble(name: item.name, action: counts ? "Enter number" : "Done",
+                             act: { [weak self] in self?.answer(done: true) },
+                             later: { [weak self] in self?.answer(done: false) })
+        let host = BubbleHost(rootView: body)
+        host.frame.size = host.fittingSize
+        let p = NSPanel.floating(host)
+        p.hasShadow = true
+        bubble = p
+        (post, asked, nags) = (spot.x, Date(), 0)
+        placeBubble()
+        p.orderFrontRegardless()
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: "\(item.name) is due", .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+    }
+
+    private func placeBubble() {
+        guard let bubble, let f = screen?.visibleFrame else { return }
+        let w = bubble.frame.width
+        let x = min(f.maxX - w - 8, max(f.minX + 8, (held ? spot.x : post) - w / 2))
+        let top = held ? Self.hangSize.height + 8 : Self.size.height + 4
+        let y = min(f.maxY - bubble.frame.height, (leaping ? floor : spot.y) + top)
+        bubble.setFrameOrigin(NSPoint(x: x, y: y))
+    }
+
+    private func dismiss() {
+        bubble?.orderOut(nil)
+        (bubble, item) = (nil, nil)
+        if panel != nil { act([]) }
+    }
+
+    private func answer(done: Bool) {
+        guard let item else { return }
+        if done, case .todo(let t) = item { return store.toggleTodo(t.id) }
+        if done, case .task(let t) = item, t.kind == .check { return store.setValue(t.id, day: store.today, 1) }
+        // Put off, or waiting for a number: ask again if it is still open then.
+        later[item.id] = TimeRange.minutes(Date()) + CatPlan.snooze
+        dismiss()
+        if done { MainWindow.show() } else { sulk() }
+        look()
+    }
+}
+
+/// Its buttons work on the first click, without bringing Fukutsu forward.
+private final class BubbleHost: NSHostingView<CatBubble> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+private struct CatBubble: View {
+    let name: String
+    let action: String
+    let act: () -> Void
+    let later: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(name).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.ink)
+                .lineLimit(2).frame(maxWidth: 220, alignment: .leading).fixedSize()
+            HStack(spacing: 8) {
+                button(action, act, fill: .brand, text: .page)
+                button("Later", later, fill: Color.ink.opacity(0.08), text: .ink)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.page))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.hairline, lineWidth: 1))
+    }
+
+    private func button(_ title: String, _ run: @escaping () -> Void, fill: Color, text: Color) -> some View {
+        Button(action: run) {
+            Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(text)
+                .padding(.horizontal, 12).frame(height: 26)
+                .background(Capsule().fill(fill)).contentShape(Capsule())
+        }.buttonStyle(.plain)
+    }
+}

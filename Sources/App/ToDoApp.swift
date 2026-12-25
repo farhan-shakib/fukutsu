@@ -4,6 +4,12 @@ import UserNotifications
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     func applicationWillFinishLaunching(_ n: Notification) { UNUserNotificationCenter.current().delegate = self }
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { false }
+    /// The cat counts as a visible window, so a click in the Dock wouldn't open the main one by itself.
+    @MainActor func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        guard !MainWindow.isShown, MainWindow.open != nil else { return true }
+        MainWindow.show()
+        return false
+    }
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async
         -> UNNotificationPresentationOptions { [.banner, .sound] }
 }
@@ -62,6 +68,7 @@ struct RootView: View {
     @State private var page = Page.home
     @State private var editing: Editing?
     @AppStorage("hideSidebar") private var hideSidebar = false
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         HStack(spacing: 0) {
@@ -97,6 +104,7 @@ struct RootView: View {
         }
         .ignoresSafeArea(edges: .top)
         .foregroundStyle(Color.ink)
+        .onAppear { MainWindow.open = { openWindow(id: "main") } }
         .onChange(of: store.groups) { _, groups in
             if case .group(let id) = page, !groups.contains(where: { $0.id == id }) { page = .home }
         }
