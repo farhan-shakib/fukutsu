@@ -16,6 +16,8 @@ enum MainWindow {
 enum CatClip: String {
     case idle = "Idle", itch = "Itch", lieDown = "LieDown", lickPaw = "LickPaw", lickLeg = "LickLeg", meow = "Meow"
     case run = "Run", sit = "Sit", rest = "Rest", sleep = "Sleep", stretch = "Stretch", walk = "Walk"
+    /// The tail, the eyes and the paws while he stays where he is. Drawn by Support/calm.swift.
+    case calm = "Calm"
 
     /// The part of a frame that any cat draws in. The cat is in the middle of it.
     static let size = CGSize(width: 30, height: 17)
@@ -247,6 +249,19 @@ final class Cat {
         guard panel != nil else { return "The cat is off." }
         guard !held else { return "You're holding the cat." }
         var all: [(String, () -> [Step])] = []
+        all.append(("Flicks his tail.", { [weak self] in
+            guard let self else { return [] }
+            return [flick(), .hold(.sit, 1...1), .once(.lieDown), flick(lying: true), .hold(.rest, 2...2)]
+        }))
+        all.append(("Blinks slowly.", { [weak self] in
+            guard let self else { return [] }
+            return [.hold(.sit, 1...1), blink(), .hold(.sit, 2...2)]
+        }))
+        all.append(("Kneads, then lies down.", { [weak self] in
+            guard let self else { return [] }
+            return knead() + [.hold(.rest, 3...3)]
+        }))
+        all.append(("Plays with a ball of yarn.", { [weak self] in self?.playYarn() ?? [] }))
         if let at = plantSpot {
             if plant.isTrap { all.append(("Walks past the flytrap, which snaps.", { [weak self] in self?.surely = true; return self?.cross(at) ?? [] })) }
             if plant.hasFish { all.append(("Watches the goldfish.", { [weak self] in self?.watchFish(at) ?? [] })) }
@@ -254,7 +269,6 @@ final class Cat {
             all.append(("Runs around the plant twice.", { [weak self] in self?.laps(at) ?? [] }))
             all.append(("Naps by the plant.", { [weak self] in self?.nap(at, 8...8) ?? [] }))
         }
-        all.insert(("Plays with a ball of yarn.", { [weak self] in self?.playYarn() ?? [] }), at: 0)
         all.append(("Jumps for joy.", { [weak self] in self.map { [$0.hop(), $0.hop()] } ?? [] }))
         let next = all[tried % all.count]
         tried += 1
@@ -299,6 +313,34 @@ final class Cat {
         return s
     }
 
+    private func calm(_ part: [Int], times: Int = 1, speed: Double) -> Step {
+        var s = Step.once(.calm, times: times, speed: speed)
+        s.part = part
+        return s
+    }
+    /// The tip of his tail goes up, and up again a little lower.
+    private func flick(lying: Bool = false) -> Step {
+        calm([0, 1, 2, 3, 3, 3, 2, 1, 0, 0, 0, 0, 0, 1, 2, 2, 1, 0].map { $0 + (lying ? 4 : 0) }, speed: 8)
+    }
+    /// Looks at you, shuts his eyes for a second and opens them slowly.
+    private func blink() -> Step { calm([0, 0, 8, 8, 9, 9, 9, 9, 9, 9, 8, 8, 8, 0, 0], speed: 6) }
+
+    /// Sits for a while, with now and then a flick of the tail or a slow blink.
+    private func sit(_ seconds: ClosedRange<Double>) -> [Step] {
+        let still = Step.hold(.sit, seconds)
+        switch Int.random(in: 0..<10) {
+        case 0..<4: return [still, flick(), .hold(.sit, 1...2)]
+        case 4: return [still, blink(), .hold(.sit, 1...2)]
+        default: return [still]
+        }
+    }
+    /// Presses his front paws down one after the other, and lies down.
+    private func knead() -> [Step] {
+        var down = Step.once(.lieDown), rest = Step.once(.lieDown)
+        (down.part, rest.part) = ([0, 1, 2, 3, 4], [5, 6, 7])
+        return [down, calm([10, 10, 11, 12, 12, 10, 10, 13, 14, 14], times: 3, speed: 9), rest]
+    }
+
     /// Pats a ball of yarn and lies down with it, without leaving his place.
     private func playYarn() -> [Step] {
         guard let area else { return [] }
@@ -341,7 +383,7 @@ final class Cat {
     private func nap(_ at: CGFloat, _ seconds: ClosedRange<Double> = 60...180) -> [Step] {
         guard let area else { return [] }
         let left = at - area.lowerBound > area.upperBound - at, beside = plant.isArch ? 54 : plant.reach + 42
-        return [go(.walk, at + (left ? -beside : beside)), .once(.lieDown), .hold(.sleep, seconds), .once(.stretch)]
+        return [go(.walk, at + (left ? -beside : beside))] + knead() + [.hold(.sleep, seconds), .once(.stretch)]
     }
 
     private func bringUp(_ next: Timetable.Item, asleep: Bool) {
@@ -361,7 +403,7 @@ final class Cat {
             return [go(.walk, post - 80), go(.walk, post + 80), go(.walk, post), .once(.meow, times: 3, speed: 6)]
         }
         // Stays by its bubble.
-        if item != nil { return [.hold(.sit, 3...6), [.once(.meow, times: 2, speed: 6), .once(.lickPaw, times: 3, speed: 6), .once(.idle, times: 2)].randomElement()!] }
+        if item != nil { return sit(3...6) + [[.once(.meow, times: 2, speed: 6), .once(.lickPaw, times: 3, speed: 6), .once(.idle, times: 2)].randomElement()!] }
         switch mood ?? .asleep {
         case .asleep: return [.hold(.sleep, 600...900)]
         case .finished:
@@ -380,17 +422,17 @@ final class Cat {
             + (CatClip.itch.frames(cat).isEmpty ? [] : [.scratch]) + (plant.hasFish && plantSpot != nil ? [.fish, .fish] : [])
         let next = often.filter { $0 != played }.randomElement() ?? .stroll
         played = next
-        let pause = Step.hold(.sit, 1.5...4)
+        let pause = sit(1.5...4)
         switch next {
-        case .stroll: return [away(.walk, 120...420), pause]
-        case .wander: return [away(.walk, 80...200), .once(.idle), away(.walk, 80...260), pause]
-        case .dash: return [away(.run, 300...800), .once(.idle), pause]
-        case .wash: return [.once(.lickPaw, times: 4, speed: 6), .once(.lickLeg, times: 3, speed: 6), pause]
-        case .scratch: return [.once(.itch, times: 8, speed: 10), pause]
+        case .stroll: return [away(.walk, 120...420)] + pause
+        case .wander: return [away(.walk, 80...200), .once(.idle), away(.walk, 80...260)] + pause
+        case .dash: return [away(.run, 300...800), .once(.idle)] + pause
+        case .wash: return [.once(.lickPaw, times: 4, speed: 6), .once(.lickLeg, times: 3, speed: 6)] + pause
+        case .scratch: return [.once(.itch, times: 8, speed: 10)] + pause
         case .stretch: return [.once(.stretch), .once(.idle)]
-        case .look: return [.once(.idle, times: 2), .once(.meow, speed: 6), pause]
-        case .lounge: return [.once(.lieDown), .hold(.rest, 5...12), .once(.stretch)]
-        case .fish: return plantSpot.map(watchFish) ?? [pause]
+        case .look: return [.once(.idle, times: 2), .once(.meow, speed: 6)] + pause
+        case .lounge: return (Bool.random() ? knead() : [.once(.lieDown)]) + [.hold(.rest, 3...7), flick(lying: true), .hold(.rest, 2...5), .once(.stretch)]
+        case .fish: return plantSpot.map(watchFish) ?? pause
         case .yarn: return playYarn()
         }
     }
