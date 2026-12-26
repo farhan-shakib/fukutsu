@@ -154,7 +154,7 @@ struct AppSettings: Codable, Equatable {
     var showCat: Bool?
     /// Which cat it is, 1 to 7. nil is the first, ginger one.
     var cat: Int?
-    /// The cat doesn't slide when the screen is tilted, and the sensor for that stays off.
+    /// The cat doesn't slide when the Mac is tilted, and the sensor for that stays off.
     var noSlide: Bool?
     /// Only read, from when the cherry tree was the one plant.
     var showTree: Bool?

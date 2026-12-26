@@ -1,25 +1,27 @@
 import Foundation
 
-/// Tells a quick tilt of the screen from an adjustment, by the angles of its hinge over time.
+/// How far the Mac leans to the right, worked out from which way is down.
 struct Tilt {
-    /// This many degrees within this many seconds make the cat slide.
-    static let least = 6, window = 0.5
-    /// Below this the lid is all but shut, and nobody sees the screen.
-    static let shut = 20
+    /// He starts to slide at this many degrees, and finds his feet again below the second.
+    static let least = 8.0, level = 5.0
+    /// Evens out knocks and typing, in seconds.
+    static let calm = 0.25
 
-    private var seen: [(at: Double, angle: Int)] = []
+    private var angle: Double?
+    private var last = 0.0
+    private var leaning = false
 
-    /// The speed in degrees a second once a tilt is quick enough: above 0 when it goes back, below when it comes forward.
-    mutating func add(_ angle: Int, at now: Double) -> Double? {
-        // After sleep, or with the lid shut, it starts over.
-        if angle < Self.shut { seen = []; return nil }
-        if let last = seen.last, now - last.at > 1 { seen = [] }
-        seen.append((now, angle))
-        seen.removeAll { now - $0.at > Self.window }
-        guard let first = seen.first, now > first.at, abs(angle - first.angle) >= Self.least else { return nil }
-        // What comes after counts as another push.
-        seen = [(now, angle)]
-        return Double(angle - first.angle) / (now - first.at)
+    /// Degrees to the right, or below 0 to the left; 0 while it is level enough. Takes the pull in g along the
+    /// sensor's axes: lying flat is (0, 0, -1), and x goes below 0 when the right side is down.
+    mutating func add(x: Double, y: Double, z: Double, at now: Double) -> Double {
+        let g = (x * x + y * y + z * z).squareRoot()
+        // Shaken or dropped, it says nothing about down.
+        guard g > 0.7, g < 1.3 else { return leaning ? angle ?? 0 : 0 }
+        let a = asin(max(-1, min(1, -x / g))) * 180 / .pi, passed = now - last
+        if let was = angle, passed < 1 { angle = was + (a - was) * (1 - exp(-passed / Self.calm)) } else { angle = a }
+        last = now
+        leaning = abs(angle!) >= (leaning ? Self.level : Self.least)
+        return leaning ? angle! : 0
     }
 
     /// Whether the sensor has to be on: only while a tilt could make a cat slide that someone sees.
@@ -27,9 +29,6 @@ struct Tilt {
         s.showCat == true && s.noSlide != true && visible && !asking && !reduceMotion
     }
 
-    /// How fast that makes the cat slide, in points a second. Above 0 is to the right.
-    static func push(_ speed: Double) -> Double {
-        let p = min(900, max(280, abs(speed) * 14))
-        return speed < 0 ? -p : p
-    }
+    /// How quickly that speeds him up, in points a second each second.
+    static func pull(_ degrees: Double) -> Double { 2400 * sin(degrees * .pi / 180) }
 }

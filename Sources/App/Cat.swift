@@ -125,12 +125,15 @@ final class Cat {
     private var spot = CGPoint.zero
     private var fall: CGFloat = 0
     private var leaping = false
-    /// Sliding after a tilt of the screen: how fast to the right, and whether he sleeps through it.
+    /// Sliding while the Mac is tilted: how fast to the right, and whether he sleeps through it.
     private var slip: CGFloat = 0
     private var slipping = false
     private var dozing = false
-    private let hinge = Hinge()
-    /// The Mac is awake and unlocked, and he is on the screen that tilts.
+    private let motion = Motion()
+    /// How far the Mac leans to the right, and whether he has stopped caring until it is level again.
+    private var lean = 0.0
+    private var settled = false
+    /// The Mac is awake and unlocked, and he is on its own screen.
     private var watched = false
     private var held = false
     /// The hand that holds it, and how fast that moves sideways.
@@ -170,8 +173,9 @@ final class Cat {
         RunLoop.main.add(c, forMode: .common)
         clock = c
         plant.onBloom = { [weak self] in self?.admire() }
-        hinge.onTilt = { [weak self] in self?.tilted($0) }
-        hinge.needed = { [weak self] in self?.needsHinge == true }
+        MotionSensor.tidy()
+        motion.onLean = { [weak self] in self?.leaned($0) }
+        motion.needed = { [weak self] in self?.needsMotion == true }
         let w = NSWorkspace.shared.notificationCenter, all = DistributedNotificationCenter.default()
         let changes = [NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification, NSWorkspace.willSleepNotification,
                        NSWorkspace.didWakeNotification, NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification,
@@ -180,8 +184,8 @@ final class Cat {
             + [NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)]
         for c in changes {
             // Once more after a moment, when the change is complete.
-            c.receive(on: RunLoop.main).sink { [weak self] _ in self?.checkHinge() }.store(in: &watch)
-            c.delay(for: 1, scheduler: RunLoop.main).sink { [weak self] _ in self?.checkHinge() }.store(in: &watch)
+            c.receive(on: RunLoop.main).sink { [weak self] _ in self?.checkMotion() }.store(in: &watch)
+            c.delay(for: 1, scheduler: RunLoop.main).sink { [weak self] _ in self?.checkMotion() }.store(in: &watch)
         }
         look()
     }
@@ -189,7 +193,7 @@ final class Cat {
     // MARK: What it knows
 
     private func look() {
-        defer { checkHinge() }
+        defer { checkMotion() }
         guard store.data.settings.showCat == true else { return leave() }
         let chosen = store.data.settings.cat ?? 1
         let changed = cat != chosen
@@ -456,56 +460,55 @@ final class Cat {
 
     // MARK: Sliding
 
-    private var needsHinge: Bool {
+    private var needsMotion: Bool {
         Tilt.needed(store.data.settings, visible: watched && panel?.occlusionState.contains(.visible) == true, asking: item != nil,
                     reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
 
-    private func checkHinge() {
-        watched = panel != nil && Hinge.isWatched(screen)
-        hinge.check()
+    private func checkMotion() {
+        watched = panel != nil && Motion.isWatched(screen)
+        motion.check()
     }
 
-    /// The screen was tilted quickly. Another tilt on the way adds to it.
-    private func tilted(_ speed: Double) {
-        guard panel != nil, !held, !busy, !leaping, item == nil, spot.y <= floor + 0.5,
-              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        slip = max(-900, min(900, slip + CGFloat(Tilt.push(speed))))
-        if !slipping {
-            slipping = true
-            dozing = steps.first?.clip == .sleep
-            button.hide()
-            sign.hide()
-            if panel?.level != .cat { panel?.level = .cat }
-            // He runs against it.
-            if !dozing { facesLeft = slip > 0 }
-            // Then he looks at you, or washes as if nothing had happened.
-            steps = dozing ? [.hold(.sleep, 60...180), .once(.stretch)]
-                : [.hold(.idle, 0.3...0.6), .hold(.sit, 1...1.8), blink()] + (Bool.random() ? [.once(.lickPaw, times: 3, speed: 6)] : [.hold(.sit, 1...2)])
-            started = false
-            began = Date()
-            last = began
-        }
+    /// The Mac leans this far to the right.
+    private func leaned(_ degrees: Double) {
+        if degrees * lean <= 0 { settled = false }
+        lean = degrees
+        guard lean != 0, !settled, !slipping, panel != nil, !held, !busy, !leaping, item == nil, spot.y <= floor + 0.5 else { return }
+        slipping = true
+        dozing = steps.first?.clip == .sleep
+        button.hide()
+        sign.hide()
+        if panel?.level != .cat { panel?.level = .cat }
+        // Afterwards he looks at you, or washes as if nothing had happened.
+        steps = dozing ? [.hold(.sleep, 60...180), .once(.stretch)]
+            : [.hold(.idle, 0.3...0.6), .hold(.sit, 1...1.8), blink()] + (Bool.random() ? [.once(.lickPaw, times: 3, speed: 6)] : [.hold(.sit, 1...2)])
+        started = false
+        began = Date()
+        last = began
         tick()
     }
 
-    /// Whether he is still going.
+    /// Down the slope, and braking once it is level. Whether he is still going.
     private func slide(_ passed: Double, _ now: Date) -> Bool {
-        let brake = 700 * CGFloat(passed)
-        guard abs(slip) > brake, let area, let f = screen?.visibleFrame else {
+        let pull = settled ? 0 : CGFloat(Tilt.pull(lean)), brake = 700 * CGFloat(passed)
+        guard pull != 0 || abs(slip) > brake, let area, let f = screen?.visibleFrame else {
             (slip, slipping, began) = (0, false, now)
             yarn.hide()
             return false
         }
-        slip -= slip < 0 ? -brake : brake
+        slip = pull != 0 ? max(-900, min(900, slip + pull * CGFloat(passed))) : slip - (slip < 0 ? -brake : brake)
         yarn.slide(slip * CGFloat(passed) * 1.2, within: f)
         spot.x += slip * CGFloat(passed)
-        // Bumps into the edge of the screen.
+        // Bumps into the edge of the screen, and soon stays there.
         if !area.contains(spot.x) {
             spot.x = min(area.upperBound, max(area.lowerBound, spot.x))
             slip *= -0.3
+            if abs(slip) < 120 { (slip, settled) = (0, true) }
         }
-        let clip: CatClip = dozing ? .sleep : abs(slip) > 240 ? .run : .stretch, frames = clip.frames(cat)
+        // He runs against it, up the slope.
+        if pull != 0, !dozing { facesLeft = pull > 0 }
+        let clip: CatClip = dozing ? .sleep : pull != 0 || abs(slip) > 240 ? .run : .stretch, frames = clip.frames(cat)
         // Paws going like mad, and then out in front to brake.
         let n = clip == .run ? Int(now.timeIntervalSince(began) * 24) % max(1, frames.count) : clip == .stretch ? 5 : 0
         if frames.indices.contains(n) { view.show(frames[n], flipped: facesLeft) }
@@ -679,7 +682,7 @@ final class Cat {
         post = spot.x
         place()
         carryOn()
-        checkHinge()
+        checkMotion()
     }
 
     /// After an interruption. If it was on its way with a task, the bubble still has to come.
@@ -713,7 +716,7 @@ final class Cat {
         sign.hide()
         yarn.hide()
         button.hide()
-        hinge.stop()
+        motion.stop()
         (leaping, slipping, slip) = (false, false, 0)
         panel?.orderOut(nil)
         if held { NSCursor.arrow.set() }
@@ -785,7 +788,7 @@ final class Cat {
         place()
         if let f = CatClip.idle.frames(cat).first { view.show(f, flipped: facesLeft) }
         carryOn()
-        checkHinge()
+        checkMotion()
     }
 
     // MARK: Speaking

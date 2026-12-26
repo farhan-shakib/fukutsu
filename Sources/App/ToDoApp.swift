@@ -15,6 +15,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 }
 
 @main
+enum Start {
+    static func main() {
+        MotionGuard.runIfAsked()
+        ToDoApp.main()
+    }
+}
+
 struct ToDoApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var store = Store()

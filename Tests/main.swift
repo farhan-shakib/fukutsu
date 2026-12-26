@@ -317,23 +317,24 @@ check(AppData().settings.hidePlants == nil && AppData().settings.hideHomePlant =
 check(GardenPlan.isNight(1080) && GardenPlan.isNight(359) && !GardenPlan.isNight(360) && !GardenPlan.isNight(1079), "night is from 18:00 to 6:00")
 
 do {
-    /// The pushes from these angles, one every `step` seconds.
-    func pushes(_ angles: [Int], step: Double = 0.05) -> [Double] {
+    /// What it says after leaning this many degrees to the right at each of these readings, twenty a second.
+    func leans(_ degrees: [Double], g: Double = 1) -> [Double] {
         var t = Tilt()
-        return angles.enumerated().compactMap { t.add($0.element, at: Double($0.offset) * step) }
+        return degrees.enumerated().map { let a = $0.element * .pi / 180; return t.add(x: -sin(a) * g, y: 0, z: -cos(a) * g, at: 100 + Double($0.offset) * 0.05) }
     }
-    check(pushes(Array(repeating: 110, count: 40)).isEmpty && pushes([110, 111, 110, 109, 110, 111]).isEmpty, "a still screen doesn't slide the cat")
-    check(pushes((0..<40).map { 100 + $0 / 4 }).isEmpty, "nor does a slow adjustment")
-    check(pushes([100, 102, 105, 108]).first.map { $0 > 0 } == true && pushes([108, 105, 102, 100]).first.map { $0 < 0 } == true, "a quick tilt does, either way")
-    check(pushes([100, 104, 108, 112, 116, 120, 124]).count > 1, "a longer tilt keeps pushing")
-    check(pushes([100, 110], step: 0.25).count == 1, "also when it is only looked at four times a second")
-    check(pushes([110, 60], step: 30).isEmpty && pushes([14, 8, 0, 9, 18]).isEmpty, "waking up or shutting the lid doesn't count")
+    func still(_ d: Double, _ n: Int = 40) -> [Double] { Array(repeating: d, count: n) }
+    check(leans(still(0) + still(6) + still(-7)).allSatisfy { $0 == 0 }, "a level Mac, or one nearly so, doesn't slide the cat")
+    check(abs(leans(still(0) + still(15)).last! - 15) < 0.1 && abs(leans(still(0) + still(-15)).last! + 15) < 0.1, "a tilt does, either way")
+    check(leans(still(0) + [30] + still(0)).allSatisfy { $0 == 0 }, "a knock doesn't")
+    check(leans(still(12) + still(6)).last! > 0 && leans(still(12) + still(3)).last! == 0, "he slides until it is almost level")
+    check(leans(still(0) + still(40), g: 1.6).allSatisfy { $0 == 0 }, "shaking says nothing")
+    var front = Tilt(); check((0..<40).allSatisfy { front.add(x: 0, y: 0.5, z: -0.87, at: Double($0) * 0.05) == 0 }, "nor does tilting it to the front or back")
+    check(Tilt.pull(20) > Tilt.pull(10) && Tilt.pull(10) > 0 && Tilt.pull(-10) == -Tilt.pull(10), "a steeper slope is faster")
     var on = AppSettings(); on.showCat = true
     var off = on; off.noSlide = true
     func needed(_ s: AppSettings, _ v: Bool = true, _ a: Bool = false, _ r: Bool = false) -> Bool { Tilt.needed(s, visible: v, asking: a, reduceMotion: r) }
     check(needed(on) && !needed(off) && !needed(AppSettings()), "the sensor is on only with the cat, and not when sliding is off")
     check(!needed(on, false) && !needed(on, true, true) && !needed(on, true, false, true), "nor when he can't be seen, asks something, or motion is reduced")
-    check(Tilt.push(10) == 280 && Tilt.push(-40) == -560 && Tilt.push(500) == 900, "a harder tilt slides him further, up to a limit")
 }
 
 setenv("TODO_DATA_DIR", NSTemporaryDirectory() + "todo-test-\(UUID().uuidString)", 1)
