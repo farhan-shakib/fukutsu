@@ -328,6 +328,11 @@ do {
     check(pushes([100, 104, 108, 112, 116, 120, 124]).count > 1, "a longer tilt keeps pushing")
     check(pushes([100, 110], step: 0.25).count == 1, "also when it is only looked at four times a second")
     check(pushes([110, 60], step: 30).isEmpty && pushes([14, 8, 0, 9, 18]).isEmpty, "waking up or shutting the lid doesn't count")
+    var on = AppSettings(); on.showCat = true
+    var off = on; off.noSlide = true
+    func needed(_ s: AppSettings, _ v: Bool = true, _ a: Bool = false, _ r: Bool = false) -> Bool { Tilt.needed(s, visible: v, asking: a, reduceMotion: r) }
+    check(needed(on) && !needed(off) && !needed(AppSettings()), "the sensor is on only with the cat, and not when sliding is off")
+    check(!needed(on, false) && !needed(on, true, true) && !needed(on, true, false, true), "nor when he can't be seen, asks something, or motion is reduced")
     check(Tilt.push(10) == 280 && Tilt.push(-40) == -560 && Tilt.push(500) == 900, "a harder tilt slides him further, up to a limit")
 }
 

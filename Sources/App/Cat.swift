@@ -130,6 +130,8 @@ final class Cat {
     private var slipping = false
     private var dozing = false
     private let hinge = Hinge()
+    /// The Mac is awake and unlocked, and he is on the screen that tilts.
+    private var watched = false
     private var held = false
     /// The hand that holds it, and how fast that moves sideways.
     private var hand = CGPoint.zero
@@ -169,12 +171,25 @@ final class Cat {
         clock = c
         plant.onBloom = { [weak self] in self?.admire() }
         hinge.onTilt = { [weak self] in self?.tilted($0) }
+        hinge.needed = { [weak self] in self?.needsHinge == true }
+        let w = NSWorkspace.shared.notificationCenter, all = DistributedNotificationCenter.default()
+        let changes = [NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification, NSWorkspace.willSleepNotification,
+                       NSWorkspace.didWakeNotification, NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification,
+                       NSWorkspace.accessibilityDisplayOptionsDidChangeNotification].map { w.publisher(for: $0) }
+            + ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"].map { all.publisher(for: Notification.Name($0)) }
+            + [NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)]
+        for c in changes {
+            // Once more after a moment, when the change is complete.
+            c.receive(on: RunLoop.main).sink { [weak self] _ in self?.checkHinge() }.store(in: &watch)
+            c.delay(for: 1, scheduler: RunLoop.main).sink { [weak self] _ in self?.checkHinge() }.store(in: &watch)
+        }
         look()
     }
 
     // MARK: What it knows
 
     private func look() {
+        defer { checkHinge() }
         guard store.data.settings.showCat == true else { return leave() }
         let chosen = store.data.settings.cat ?? 1
         let changed = cat != chosen
@@ -441,6 +456,16 @@ final class Cat {
 
     // MARK: Sliding
 
+    private var needsHinge: Bool {
+        Tilt.needed(store.data.settings, visible: watched && panel?.occlusionState.contains(.visible) == true, asking: item != nil,
+                    reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    }
+
+    private func checkHinge() {
+        watched = panel != nil && Hinge.isWatched(screen)
+        hinge.check()
+    }
+
     /// The screen was tilted quickly. Another tilt on the way adds to it.
     private func tilted(_ speed: Double) {
         guard panel != nil, !held, !busy, !leaping, item == nil, spot.y <= floor + 0.5,
@@ -654,6 +679,7 @@ final class Cat {
         post = spot.x
         place()
         carryOn()
+        checkHinge()
     }
 
     /// After an interruption. If it was on its way with a task, the bubble still has to come.
@@ -678,7 +704,6 @@ final class Cat {
         panel = NSPanel.floating(view)
         place()
         panel?.orderFrontRegardless()
-        hinge.start()
     }
 
     private func leave() {
@@ -760,6 +785,7 @@ final class Cat {
         place()
         if let f = CatClip.idle.frames(cat).first { view.show(f, flipped: facesLeft) }
         carryOn()
+        checkHinge()
     }
 
     // MARK: Speaking

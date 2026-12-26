@@ -22,6 +22,11 @@ struct Tilt {
         return Double(angle - first.angle) / (now - first.at)
     }
 
+    /// Whether the sensor has to be on: only while a tilt could make a cat slide that someone sees.
+    static func needed(_ s: AppSettings, visible: Bool, asking: Bool, reduceMotion: Bool) -> Bool {
+        s.showCat == true && s.noSlide != true && visible && !asking && !reduceMotion
+    }
+
     /// How fast that makes the cat slide, in points a second. Above 0 is to the right.
     static func push(_ speed: Double) -> Double {
         let p = min(900, max(280, abs(speed) * 14))

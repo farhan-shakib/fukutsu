@@ -107,6 +107,14 @@ struct SettingsView: View {
                 get: { store.data.settings.showCat == true },
                 set: { on in store.arrange { $0.settings.showCat = on ? true : nil } }))
                 .toggleStyle(.switch).controlSize(.small)
+            if Hinge.exists {
+                Toggle("Slide when I tilt the screen", isOn: Binding(
+                    get: { store.data.settings.noSlide != true },
+                    set: { on in store.arrange { $0.settings.noSlide = on ? nil : true } }))
+                    .toggleStyle(.switch).controlSize(.small).disabled(store.data.settings.showCat != true)
+                Text("Uses the sensor in the hinge, and a little power. It is read only while the cat can be seen.")
+                    .foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+            }
             CatPicker().off(store.data.settings.showCat != true, fade: 1)
         }
         part("Plants", help: PlantHelp()) {

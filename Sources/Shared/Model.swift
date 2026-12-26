@@ -152,8 +152,10 @@ struct AppSettings: Codable, Equatable {
     var hideMenuBar: Bool?
     /// The cat at the bottom of the screen.
     var showCat: Bool?
-    /// Which cat it is, 1 to 6. nil is the first, ginger one.
+    /// Which cat it is, 1 to 7. nil is the first, ginger one.
     var cat: Int?
+    /// The cat doesn't slide when the screen is tilted, and the sensor for that stays off.
+    var noSlide: Bool?
     /// Only read, from when the cherry tree was the one plant.
     var showTree: Bool?
     /// Turns the plants off, on the screen and on Home.
