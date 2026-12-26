@@ -135,9 +135,6 @@ final class Cat {
     private var played: Play?
     /// How many things it still does before the next nap beside the plant.
     private var playful = 0
-    /// The flytrap closes at the next pass, without leaving it to chance.
-    private var surely = false
-    private var tried = 0
 
     private var mood: CatPlan.Mood?
     private var done: Int?
@@ -147,7 +144,7 @@ final class Cat {
         var isPlant: Bool { if case .plant = self { true } else { false } }
     }
     private var item: Ask?
-    /// It asked for the next plant today, or since this stage was picked.
+    /// It asked for the next plant today.
     private var offered = false
     private var later: [UUID: Int] = [:]
     private var day = ""
@@ -202,7 +199,7 @@ final class Cat {
 
     /// The plant to ask about, once its bloom has been celebrated.
     private var nextPlant: Plant? {
-        guard !offered, let p = store.spentPlant, store.stage != nil || store.data.garden[p].cheered == true else { return nil }
+        guard !offered, let p = store.spentPlant, store.data.garden[p].cheered == true else { return nil }
         return p
     }
 
@@ -254,7 +251,6 @@ final class Cat {
 
     /// The flytrap closed right beside it.
     private func startle() {
-        surely = false
         act([hop(.alert), away(.run, 250...450), .hold(.sit, 2...3)])
         busy = true
     }
@@ -271,39 +267,6 @@ final class Cat {
     private func cross(_ at: CGFloat) -> [Step] {
         let far = plant.reach + 60, left = spot.x < at
         return [go(.walk, at + (left ? -far : far)), go(.walk, at + (left ? far : -far)), .hold(.sit, 1.5...3)]
-    }
-
-    /// For trying out: one thing after the other that it can do with the plant that is out.
-    func playNext() -> String {
-        guard panel != nil else { return "The cat is off." }
-        guard !held else { return "You're holding the cat." }
-        var all: [(String, () -> [Step])] = []
-        all.append(("Flicks his tail.", { [weak self] in
-            guard let self else { return [] }
-            return [flick(), .hold(.sit, 1...1), .once(.lieDown), flick(lying: true), .hold(.rest, 2...2)]
-        }))
-        all.append(("Blinks slowly.", { [weak self] in
-            guard let self else { return [] }
-            return [.hold(.sit, 1...1), blink(), .hold(.sit, 2...2)]
-        }))
-        all.append(("Kneads, then lies down.", { [weak self] in
-            guard let self else { return [] }
-            return knead() + [.hold(.rest, 3...3)]
-        }))
-        all.append(("Plays with a ball of yarn.", { [weak self] in self?.playYarn() ?? [] }))
-        if let at = plantSpot {
-            if plant.isTrap { all.append(("Walks past the flytrap, which snaps.", { [weak self] in self?.surely = true; return self?.cross(at) ?? [] })) }
-            if plant.hasFish { all.append(("Watches the goldfish.", { [weak self] in self?.watchFish(at) ?? [] })) }
-            all.append(("Runs around the plant twice.", { [weak self] in self?.laps(at) ?? [] }))
-            all.append(("Naps by the plant.", { [weak self] in self?.nap(at, 8...8) ?? [] }))
-        }
-        all.append(("Jumps for joy.", { [weak self] in self.map { [$0.hop(), $0.hop()] } ?? [] }))
-        let next = all[tried % all.count]
-        tried += 1
-        surely = false
-        act((mood == .asleep ? [.once(.stretch)] : []) + next.1())
-        busy = true
-        return next.0
     }
 
     /// For a finished task. Several in a row are one celebration.
@@ -408,10 +371,10 @@ final class Cat {
     private var plantSpot: CGFloat? { plant.standing.flatMap { x in area.flatMap { $0.contains(x) ? x : nil } } }
 
     /// Beside the pot, on the side with more room.
-    private func nap(_ at: CGFloat, _ seconds: ClosedRange<Double> = 60...180) -> [Step] {
+    private func nap(_ at: CGFloat) -> [Step] {
         guard let area else { return [] }
         let left = at - area.lowerBound > area.upperBound - at, beside = plant.reach + 42
-        return [go(.walk, at + (left ? -beside : beside))] + knead() + [.hold(.sleep, seconds), .once(.stretch)]
+        return [go(.walk, at + (left ? -beside : beside))] + knead() + [.hold(.sleep, 60...180), .once(.stretch)]
     }
 
     private func bringUp(_ next: Ask, asleep: Bool) {
@@ -531,7 +494,7 @@ final class Cat {
             let was = spot.x
             spot.x = there ? to : spot.x + (left < 0 ? -stride : stride)
             place()
-            if let at = plant.standing, (was < at) != (spot.x < at), surely || (!busy && item == nil), plant.snap(surely: surely) { return startle() }
+            if let at = plant.standing, (was < at) != (spot.x < at), !busy, item == nil, plant.snap() { return startle() }
             if there { return finish(step) }
             if !frames.isEmpty { view.show(frames[Int(age * step.speed) % frames.count], flipped: facesLeft) }
             return book(1.0 / 30)

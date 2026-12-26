@@ -64,23 +64,3 @@ private struct PlantCard: View {
         return "\(store.data.garden.count(plant)) of \(plant.days) \(plant.days == 1 ? "day" : "days")"
     }
 }
-
-/// For trying out the plants before the real days have passed.
-struct PlantDebug: View {
-    @EnvironmentObject private var store: Store
-    @State private var doing: String?
-
-    var body: some View {
-        Picker("Stage", selection: $store.stage) {
-            Text("Real").tag(PlantStage?.none)
-            ForEach(PlantStage.allCases, id: \.self) { Text($0.rawValue).tag(PlantStage?.some($0)) }
-        }
-        .pickerStyle(.segmented).fixedSize().disabled(store.data.plant == nil)
-        HStack(spacing: 10) {
-            Button("Make the Cat Interact") { doing = store.playCat() }.disabled(store.data.settings.showCat != true)
-            if let doing { Text(doing).foregroundStyle(Color.quiet) }
-        }
-        Text("Only changes what you see. The days you earned stay as they are, and the real plant is back when Fukutsu opens again.")
-            .foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
-    }
-}

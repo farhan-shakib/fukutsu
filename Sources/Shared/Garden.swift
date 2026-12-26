@@ -123,7 +123,7 @@ enum GardenPlan {
     /// Gives the plant that is out what its days are worth. Nothing is taken away,
     /// except when everything done today is undone.
     static func grow(_ d: inout AppData, today: String) {
-        guard let plant = d.plant, let since = d.garden.since, since <= today else { return }
+        guard let plant = d.garden.plant, let since = d.garden.since, since <= today else { return }
         var g = d.garden[plant]
         if let b = g.bloomed, b != today { return }
         for s in max(Day.serial(since), Day.serial(today) - late)...Day.serial(today) {

@@ -20,8 +20,6 @@ final class Store: ObservableObject {
     private var canSave = true
     private var cat: Cat?
     private var plant: PlantWindow?
-    /// For trying out the plants: a stage to show instead of the real one. Never saved.
-    @Published var stage: PlantStage?
 
     init() {
         do {
@@ -150,19 +148,13 @@ final class Store: ObservableObject {
 
     func deleteTodo(_ id: UUID) { arrange { $0.todos.removeAll { $0.id == id } } }
 
-    /// The plant in full bloom that waits for the next one. The stage picked under Debug counts too.
-    var spentPlant: Plant? {
-        if let stage { return stage.part >= 1 ? data.plant : nil }
-        return data.needsNextPlant ? data.plant : nil
-    }
+    /// The plant in full bloom that waits for the next one.
+    var spentPlant: Plant? { data.needsNextPlant ? data.garden.plant : nil }
 
     /// It stays out, and nobody asks again.
     func keepPlant(_ p: Plant) {
         arrange { if $0.garden[p].bloomed != nil { $0.garden.plants[p.rawValue]?.kept = true } }
     }
-
-    /// For trying out: the cat does the next thing it can do with the plant, and this says what.
-    func playCat() -> String { cat?.playNext() ?? "The cat is off." }
 
     // MARK: Backup
 

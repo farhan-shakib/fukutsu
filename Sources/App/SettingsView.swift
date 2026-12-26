@@ -8,15 +8,25 @@ struct SettingsView: View {
     /// Starts at the plants, for whoever comes to choose one.
     let toPlants: Bool
 
-    enum Tab: String, CaseIterable { case general = "General", dates = "Dates", mascot = "Mascot", backup = "Backup" }
+    enum Tab: String, CaseIterable {
+        case general = "General", dates = "Dates", mascot = "Mascot", backup = "Backup"
+
+        var symbol: String {
+            switch self {
+            case .general: "slider.horizontal.3"
+            case .dates: "calendar"
+            case .mascot: "pawprint"
+            case .backup: "externaldrive"
+            }
+        }
+    }
 
     var body: some View {
         ScrollViewReader { page in
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     PageTitle("Settings")
-                    Picker("Settings", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue) } }
-                        .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    HStack(spacing: 10) { ForEach(Tab.allCases, id: \.self, content: button) }
                     switch tab {
                     case .general: general
                     case .dates: dates
@@ -34,6 +44,21 @@ struct SettingsView: View {
         .confirmationDialog("Restore “\(restoring?.lastPathComponent ?? "")”?", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), presenting: restoring) { url in
             Button("Restore") { store.restore(from: url) }
         } message: { _ in Text("This replaces your current tasks and history. A copy of the current ones is kept in Fukutsu's data folder.") }
+    }
+
+    private func button(_ t: Tab) -> some View {
+        let on = tab == t
+        return Button { tab = t } label: {
+            HStack(spacing: 8) {
+                Image(systemName: t.symbol).font(.system(size: 14)).foregroundStyle(on ? Color.brand : Color.quiet)
+                Text(t.rawValue).font(.system(size: 13, weight: .medium)).foregroundStyle(on ? Color.brand : Color.ink)
+            }
+            .padding(.horizontal, 14).frame(height: 34)
+            .background(RoundedRectangle(cornerRadius: 8).fill(on ? Color.selection : .clear))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(on ? .clear : Color.hairline, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
     }
 
     @ViewBuilder private var general: some View {
@@ -86,15 +111,14 @@ struct SettingsView: View {
             if store.data.settings.showCat == true { CatPicker() }
         }
         part("Plants") {
-            Toggle("Show plants", isOn: Binding(
-                get: { store.data.settings.hidePlants != true },
-                set: { [today = store.today] on in store.arrange { $0.showPlants(on, today: today) } }))
+            Toggle("Show on Home", isOn: Binding(
+                get: { store.data.settings.hideHomePlant != true },
+                set: { on in store.arrange { $0.settings.hideHomePlant = on ? nil : true } }))
                 .toggleStyle(.switch).controlSize(.small)
             Text("Deploy one, and it grows a day whenever you finish something, or two when you finish everything. It never shrinks, and keeps its days when you return it. Drag it by its pot.")
                 .foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
-            if store.data.settings.hidePlants != true { PlantPicker() }
+            PlantPicker()
         }
-        part("Debug") { PlantDebug() }
     }
 
     private var backup: some View {

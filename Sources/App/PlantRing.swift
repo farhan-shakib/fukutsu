@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The plant that is out, on a card that stays in the corner of Home: a ring that fills as it grows, its name and its count.
-/// A click on the ring offers to replace or remove it. Without a plant, a plus sign to choose one.
+/// A click on the ring offers to replace it, remove it or hide the card. Without a plant, a plus sign to choose one.
 struct PlantRing: View {
     static let height: CGFloat = 96
     @EnvironmentObject private var store: Store
@@ -9,7 +9,7 @@ struct PlantRing: View {
     @State private var open = false
 
     var body: some View {
-        Group { if let plant = store.data.plant { growing(plant) } else { empty } }
+        Group { if let plant = store.data.garden.plant { growing(plant) } else { empty } }
             .lineLimit(1).fixedSize()
             .padding(.leading, 12).padding(.trailing, 18).frame(height: Self.height)
             .background(RoundedRectangle(cornerRadius: 16).fill(Color.page).shadow(color: .black.opacity(0.12), radius: 10, y: 3))
@@ -34,14 +34,11 @@ struct PlantRing: View {
 
     @ViewBuilder private func growing(_ plant: Plant) -> some View {
         let garden = store.data.garden
-        // The stage picked under Debug comes first, as for the plant on the screen.
-        let stage = store.stage, part = stage?.part ?? garden.part(plant)
-        let bloomed = stage == nil ? garden[plant].bloomed : part >= 1 ? garden[plant].bloomed ?? store.today : nil
-        let count = stage == nil ? garden.count(plant) : Int(part * Double(plant.days))
+        let part = garden.part(plant), bloomed = garden[plant].bloomed, count = garden.count(plant)
         HStack(spacing: 13) {
             Button { open = true } label: {
                 TimelineView(.everyMinute) { now in
-                    picture(plant, part, night: stage.map { $0 == .night } ?? GardenPlan.isNight(TimeRange.minutes(now.date)))
+                    picture(plant, part, night: GardenPlan.isNight(TimeRange.minutes(now.date)))
                 }
                 .frame(width: size, height: size)
                 .background(track)
@@ -51,13 +48,14 @@ struct PlantRing: View {
                 .animation(.easeOut(duration: 0.4), value: part)
                 .contentShape(Circle())
             }
-            .buttonStyle(.plain).help("Replace or remove")
+            .buttonStyle(.plain).help("Replace, remove or hide")
             .popover(isPresented: $open, arrowEdge: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     row("Replace", "arrow.triangle.2.circlepath", action: choose)
                     row("Remove", "tray.and.arrow.down") { store.arrange { $0.garden.putAway() } }
+                    row("Hide from Home", "eye.slash") { store.arrange { $0.settings.hideHomePlant = true } }
                 }
-                .padding(8).frame(width: 150)
+                .padding(8).frame(width: 190)
             }
             .accessibilityLabel(plant.name + (bloomed != nil ? ", in full bloom" : ", \(count) of \(plant.days) days"))
             VStack(alignment: .leading, spacing: 3) {

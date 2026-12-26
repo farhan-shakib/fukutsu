@@ -1,21 +1,6 @@
 import AppKit
 import Combine
 
-/// A stage to look at while trying out the plants.
-enum PlantStage: String, CaseIterable {
-    case seed = "Seed", sprout = "Sprout", half = "Half", buds = "Buds", bloom = "Bloom", night = "Night"
-
-    var part: Double {
-        switch self {
-        case .seed: 0
-        case .sprout: 0.2
-        case .half: 0.5
-        case .buds: 0.8
-        case .bloom, .night: 1
-        }
-    }
-}
-
 /// The plant that is out, at the bottom of the main screen.
 @MainActor
 final class PlantWindow {
@@ -66,10 +51,8 @@ final class PlantWindow {
     }
 
     private func look() {
-        guard let plant = store.data.plant else { return leave() }
-        let stage = store.stage
-        let now = Look(plant: plant, part: stage?.part ?? store.data.garden.part(plant),
-                       night: stage.map { $0 == .night } ?? GardenPlan.isNight(TimeRange.minutes(Date())), shut: shut)
+        guard let plant = store.data.garden.plant else { return leave() }
+        let now = Look(plant: plant, part: store.data.garden.part(plant), night: GardenPlan.isNight(TimeRange.minutes(Date())), shut: shut)
         let before = shown
         if before != now {
             if before?.plant != plant { clear() }
@@ -82,9 +65,7 @@ final class PlantWindow {
         let done = CatPlan.mood(store.data, stats: store.stats) == .finished
         if done, finished == false, now.part >= 0.7 { shower() }
         finished = done
-        if stage != nil {
-            if let before, before.plant == plant, before.part < 1, now.part >= 1 { shower() }
-        } else if now.part >= 1, store.data.garden[plant].cheered != true, Self.someoneIsHere {
+        if now.part >= 1, store.data.garden[plant].cheered != true, Self.someoneIsHere {
             store.arrange { $0.garden.plants[plant.rawValue]?.cheered = true }
             shower()
             onBloom?()
@@ -107,8 +88,8 @@ final class PlantWindow {
     var isTrap: Bool { shown?.plant == .flytrap && shown?.part == 1 }
 
     /// The flytrap closes as the cat goes by, but not every time. True when it did.
-    func snap(surely: Bool) -> Bool {
-        guard isTrap, !shut, surely || (Date().timeIntervalSince(snapped) > 90 && Double.random(in: 0...1) < 0.4) else { return false }
+    func snap() -> Bool {
+        guard isTrap, !shut, Date().timeIntervalSince(snapped) > 90, Double.random(in: 0...1) < 0.4 else { return false }
         (shut, snapped) = (true, Date())
         look()
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
