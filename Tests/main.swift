@@ -320,7 +320,7 @@ do {
     /// What it says after leaning this many degrees to the right at each of these readings, twenty a second.
     func leans(_ degrees: [Double], g: Double = 1) -> [Double] {
         var t = Tilt()
-        return degrees.enumerated().map { let a = $0.element * .pi / 180; return t.add(x: -sin(a) * g, y: 0, z: -cos(a) * g, at: 100 + Double($0.offset) * 0.05) }
+        return degrees.enumerated().map { let a = $0.element * .pi / 180; return t.add(x: sin(a) * g, y: 0, z: -cos(a) * g, at: 100 + Double($0.offset) * 0.05) }
     }
     func still(_ d: Double, _ n: Int = 40) -> [Double] { Array(repeating: d, count: n) }
     check(leans(still(0) + still(6) + still(-7)).allSatisfy { $0 == 0 }, "a level Mac, or one nearly so, doesn't slide the cat")

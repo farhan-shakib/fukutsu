@@ -18,6 +18,8 @@ enum CatClip: String {
     case run = "Run", sit = "Sit", rest = "Rest", sleep = "Sleep", stretch = "Stretch", walk = "Walk"
     /// The tail, the eyes and the paws while he stays where he is. Drawn by Support/calm.swift.
     case calm = "Calm"
+    /// Tipping over on a slope, and sliding down it on his back. Drawn by Support/slip.swift.
+    case slip = "Slip"
 
     /// The part of a frame that any cat draws in. The cat is in the middle of it.
     static let size = CGSize(width: 30, height: 17)
@@ -129,6 +131,10 @@ final class Cat {
     private var slip: CGFloat = 0
     private var slipping = false
     private var dozing = false
+    /// He lost his footing, and is on his back.
+    private var fallen = false
+    /// Seconds he runs against the slope, and then rears up, before he is on his back.
+    private static let scramble = 0.4, tip = 0.12
     private let motion = Motion()
     /// How far the Mac leans to the right, and whether he has stopped caring until it is level again.
     private var lean = 0.0
@@ -475,7 +481,7 @@ final class Cat {
         if degrees * lean <= 0 { settled = false }
         lean = degrees
         guard lean != 0, !settled, !slipping, panel != nil, !held, !busy, !leaping, item == nil, spot.y <= floor + 0.5 else { return }
-        slipping = true
+        (slipping, fallen) = (true, false)
         dozing = steps.first?.clip == .sleep
         button.hide()
         sign.hide()
@@ -495,6 +501,12 @@ final class Cat {
         guard pull != 0 || abs(slip) > brake, let area, let f = screen?.visibleFrame else {
             (slip, slipping, began) = (0, false, now)
             yarn.hide()
+            if fallen {
+                // Rolls over, gets up, and never fell.
+                fallen = false
+                facesLeft.toggle()
+                steps.insert(contentsOf: [.hold(.rest, 0.5...0.8), .once(.stretch)], at: 0)
+            }
             return false
         }
         slip = pull != 0 ? max(-900, min(900, slip + pull * CGFloat(passed))) : slip - (slip < 0 ? -brake : brake)
@@ -507,10 +519,17 @@ final class Cat {
             if abs(slip) < 120 { (slip, settled) = (0, true) }
         }
         // He runs against it, up the slope.
-        if pull != 0, !dozing { facesLeft = pull > 0 }
-        let clip: CatClip = dozing ? .sleep : pull != 0 || abs(slip) > 240 ? .run : .stretch, frames = clip.frames(cat)
-        // Paws going like mad, and then out in front to brake.
-        let n = clip == .run ? Int(now.timeIntervalSince(began) * 24) % max(1, frames.count) : clip == .stretch ? 5 : 0
+        if pull != 0, !dozing, !fallen { facesLeft = pull > 0 }
+        let t = now.timeIntervalSince(began)
+        if !dozing, pull != 0, t > Self.scramble { fallen = true }
+        let clip: CatClip = dozing ? .sleep : fallen ? .slip : pull != 0 || abs(slip) > 240 ? .run : .stretch, frames = clip.frames(cat)
+        // Paws going like mad, also in the air; or out in front to brake.
+        let n = switch clip {
+        case .run: Int(t * 24) % max(1, frames.count)
+        case .slip: t < Self.scramble + Self.tip ? 0 : 1 + Int(t * (pull != 0 ? 16 : 9)) % max(1, frames.count - 1)
+        case .stretch: 5
+        default: 0
+        }
         if frames.indices.contains(n) { view.show(frames[n], flipped: facesLeft) }
         place()
         return true
@@ -717,7 +736,7 @@ final class Cat {
         yarn.hide()
         button.hide()
         motion.stop()
-        (leaping, slipping, slip) = (false, false, 0)
+        (leaping, slipping, fallen, slip) = (false, false, false, 0)
         panel?.orderOut(nil)
         if held { NSCursor.arrow.set() }
         view.setFrameSize(Self.size)
@@ -728,7 +747,7 @@ final class Cat {
 
     private func grab(_ at: CGPoint) {
         held = true
-        (leaping, slipping, slip) = (false, false, 0)
+        (leaping, slipping, fallen, slip) = (false, false, false, 0)
         yarn.hide()
         button.hide()
         panel?.level = .cat
