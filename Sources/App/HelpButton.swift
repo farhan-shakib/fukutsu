@@ -25,6 +25,7 @@ struct CatHelp: View {
         HelpLine("moon.zzz", "It sleeps until you finish something, then wakes up and wanders along the bottom of your screen.")
         HelpLine("bell", "When a task is due, it comes and asks. Finish the task right there, or choose Later for 10 minutes.")
         HelpLine("heart", "It is happy about every task you finish, and most of all about a finished day.")
+        HelpLine("pawprint", "Point at it, and press the button beside it to see what it does.")
         HelpLine("hand.raised", "Pick it up with the mouse to move it.")
     }
 }

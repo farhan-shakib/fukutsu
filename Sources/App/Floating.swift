@@ -24,6 +24,8 @@ final class PixelView: NSView {
     var onGrab: ((NSPoint) -> Void)?
     var onDrag: ((CGSize) -> Void)?
     var onDrop: (() -> Void)?
+    /// The pointer came over it.
+    var onPoint: (() -> Void)?
     private let picture = CALayer()
     private var from: NSPoint?
 
@@ -62,6 +64,13 @@ final class PixelView: NSView {
         guard let p = event.cgEvent?.location, let main = NSScreen.screens.first else { return NSEvent.mouseLocation }
         return NSPoint(x: p.x, y: main.frame.maxY - p.y)
     }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+    override func mouseEntered(with event: NSEvent) { onPoint?() }
 
     override func mouseDown(with event: NSEvent) {
         let now = point(event)

@@ -108,6 +108,7 @@ final class Cat {
     private var nags = 0
     private let sign = Sign()
     private let yarn = Yarn()
+    private lazy var button = PlayButton { [weak self] in self?.surprise() }
 
     private var steps: [Step] = []
     /// Whether the first step has begun.
@@ -118,7 +119,7 @@ final class Cat {
     private var last = Date()
     private var timer: Timer?
     private var facesLeft = true
-    /// Which of the six it is.
+    /// Which of them it is.
     private var cat = 1
     /// The middle of the cat's feet.
     private var spot = CGPoint.zero
@@ -133,6 +134,7 @@ final class Cat {
     private var sway: CGFloat = 0
     private var swaying: CGFloat = 0
     private var played: Play?
+    private var tricked: Trick?
     /// How many things it still does before the next nap beside the plant.
     private var playful = 0
 
@@ -380,6 +382,7 @@ final class Cat {
     private func bringUp(_ next: Ask, asleep: Bool) {
         guard let area else { return }
         item = next
+        button.hide()
         let x = spot.x + max(-240, min(240, (area.lowerBound + area.upperBound) / 2 - spot.x))
         var hurry = go(.run, x), meow = Step.once(.meow, times: 2, speed: 6)
         (hurry.alert, meow.alert) = (true, true)
@@ -395,6 +398,8 @@ final class Cat {
         }
         // Stays by its bubble.
         if item != nil { return sit(3...6) + [[.once(.meow, times: 2, speed: 6), .once(.lickPaw, times: 3, speed: 6), .once(.idle, times: 2)].randomElement()!] }
+        // Waits while he is pointed at.
+        if button.shown, mood != .asleep { return sit(1.5...3) }
         switch mood ?? .asleep {
         case .asleep: return [.hold(.sleep, 600...900)]
         case .finished:
@@ -425,6 +430,50 @@ final class Cat {
         case .lounge: return (Bool.random() ? knead() : [.once(.lieDown)]) + [.hold(.rest, 3...7), flick(lying: true), .hold(.rest, 2...5), .once(.stretch)]
         case .fish: return plantSpot.map(watchFish) ?? pause
         case .yarn: return playYarn()
+        }
+    }
+
+    // MARK: The button beside him
+
+    /// Stops for the pointer, unless it only passes by, and shows the button.
+    private func notice() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self, let panel, let f = screen?.visibleFrame, panel.frame.contains(NSEvent.mouseLocation) else { return }
+            // Not while he is on his way with a task.
+            guard !held, !button.shown, item == nil || bubble != nil else { return }
+            button.show(beside: panel.frame, in: f)
+            if !busy, item == nil, steps.first?.to != nil { act([.hold(.sit, 2...3)]) }
+        }
+    }
+
+    private enum Trick: CaseIterable { case hop, jumps, startle, dash, laps, wash, scratch, stretch, meow, blink, knead, fish, yarn }
+
+    /// Anything he can do, never the same twice in a row.
+    private func surprise() {
+        guard panel != nil, !held, item == nil || bubble != nil else { return }
+        let next = Trick.allCases.filter { $0 != tricked && !trick($0).isEmpty }.randomElement() ?? .hop
+        tricked = next
+        let asleep = mood == .asleep && item == nil
+        act((asleep ? [.once(.stretch)] : []) + trick(next) + (asleep ? [.once(.lieDown)] : []))
+    }
+
+    /// Empty for what he can't do now. With a bubble open he stays under it.
+    private func trick(_ t: Trick) -> [Step] {
+        let free = item == nil
+        switch t {
+        case .hop: return [hop(), .hold(.sit, 1...2)]
+        case .jumps: return [hop(), hop(), hop(), .hold(.sit, 1...2)]
+        case .startle: return free ? [hop(.alert), away(.run, 250...450), .hold(.sit, 2...3)] : []
+        case .dash: return free ? [away(.run, 300...800), .once(.idle)] : []
+        case .laps: return free ? plantSpot.map(laps) ?? [] : []
+        case .wash: return [.once(.lickPaw, times: 3, speed: 6), .once(.lickLeg, times: 2, speed: 6)]
+        case .scratch: return CatClip.itch.frames(cat).isEmpty ? [] : [.once(.itch, times: 8, speed: 10)]
+        case .stretch: return [.once(.stretch), .once(.idle)]
+        case .meow: return [.once(.meow, times: 3, speed: 6)]
+        case .blink: return [flick(), blink()]
+        case .knead: return free ? knead() + [.hold(.rest, 3...5), .once(.stretch)] : []
+        case .fish: return free && plant.hasFish ? plantSpot.map(watchFish) ?? [] : []
+        case .yarn: return free ? playYarn() : []
         }
     }
 
@@ -537,6 +586,7 @@ final class Cat {
     private func place() {
         panel?.setFrameOrigin(NSPoint(x: spot.x - Self.size.width / 2, y: spot.y))
         sign.place(CGPoint(x: spot.x + (facesLeft ? -24 : 24), y: spot.y + Self.size.height + 3))
+        if button.shown, let panel { button.place(beside: NSRect(origin: NSPoint(x: panel.frame.minX, y: floor), size: Self.size)) }
         placeBubble()
     }
 
@@ -564,6 +614,11 @@ final class Cat {
         view.onGrab = { [weak self] in self?.grab($0) }
         view.onDrag = { [weak self] by in self?.drag(by) }
         view.onDrop = { [weak self] in self?.drop() }
+        view.onPoint = { [weak self] in self?.notice() }
+        view.setAccessibilityCustomActions([NSAccessibilityCustomAction(name: "Play with the cat") { [weak self] in
+            MainActor.assumeIsolated { self?.surprise() }
+            return true
+        }])
         panel = NSPanel.floating(view)
         place()
         panel?.orderFrontRegardless()
@@ -575,6 +630,7 @@ final class Cat {
         dismiss()
         sign.hide()
         yarn.hide()
+        button.hide()
         leaping = false
         panel?.orderOut(nil)
         if held { NSCursor.arrow.set() }
@@ -588,6 +644,7 @@ final class Cat {
         held = true
         leaping = false
         yarn.hide()
+        button.hide()
         panel?.level = .cat
         sign.hide()
         (hand, handWas, pull, sway, swaying) = (at, at, 0, 0, 0)
@@ -660,7 +717,7 @@ final class Cat {
         let body = CatBubble(name: text, action: action, other: other,
                              act: { [weak self] in self?.answer(done: true) },
                              later: { [weak self] in self?.answer(done: false) })
-        let host = BubbleHost(rootView: body)
+        let host = FirstClickHost(rootView: body)
         host.frame.size = host.fittingSize
         let p = NSPanel.floating(host)
         p.hasShadow = true
@@ -711,11 +768,6 @@ final class Cat {
         if done { MainWindow.show() } else { sulk() }
         look()
     }
-}
-
-/// Its buttons work on the first click, without bringing Fukutsu forward.
-private final class BubbleHost: NSHostingView<CatBubble> {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 private struct CatBubble: View {
