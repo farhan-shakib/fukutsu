@@ -6,12 +6,23 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/home-dark.png">
-  <img src="docs/home-light.png" alt="The Home page: tasks in rows, days in columns, grouped into Morning, Work and Evening.">
+  <img src="docs/home-light.png" alt="The Home page: tasks in rows, days in columns, grouped into Morning and Evening, with a growing plant in the corner.">
 </picture>
 
 Tasks are rows and days are columns. Click a cell to mark it done, click again to skip that day. Tasks that are counted, such as pages or kilometres, take a number and a target instead.
 
 A task can be due every day, on chosen weekdays, or a number of times a week. Skipped days, and days paused for travel, illness or rest, don't break a streak.
+
+## A cat and a garden
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/mascots-dark.png">
+  <img src="docs/mascots-light.png" alt="Pixel art of the six cats among all seventeen plants in bloom.">
+</picture>
+
+Plants grow with your habits. A day with something finished gives one point, and a day with everything finished gives two. There are seventeen, from a mushroom that blooms after one point to a krishnochura that takes 150. The one you choose stands at the bottom of the screen and on Home. It never shrinks, whatever kind of week you have.
+
+A cat can live down there too. It sleeps until something is finished, brings up tasks when they are due, and celebrates finished days. There are six to choose from. The cat is off until you turn it on in Settings > Mascot, and the plants can be turned off there.
 
 ## Timetable
 
@@ -39,7 +50,7 @@ Show either calendar, or both with one as the main date. Hijri dates are calcula
 
 - Today's tasks in the menu bar, ready to tick off
 - Reminders, one-off tasks and notes on any day
-- A dated backup each day the app is used, in a folder you choose
+- A dated backup each day the app is used, in a folder you choose, and a factory reset to start over
 - Light and dark appearance
 
 ## Install
@@ -65,4 +76,4 @@ There is no account and the app makes no network requests. Everything is kept in
 
 ## License
 
-You may use, modify and share Fukutsu, but not sell it or put ads in it. The terms are the [PolyForm Noncommercial License 1.0.0](LICENSE.md). The snowflake icon is from Material UI, under the MIT License; see [NOTICE.md](NOTICE.md).
+You may use, modify and share Fukutsu, but not sell it or put ads in it. The terms are the [PolyForm Noncommercial License 1.0.0](LICENSE.md). The snowflake icon is from Material UI, under the MIT License, and the cats are from the [Pet Cats Pack](https://luizmelo.itch.io/pet-cat-pack) by LuizMelo, released under CC0; see [NOTICE.md](NOTICE.md).
