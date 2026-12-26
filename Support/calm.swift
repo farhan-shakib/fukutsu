@@ -24,6 +24,7 @@ let looks = [
     Look(lid: 0x3e3c3c, front: [17, 19], frontRow: 20, side: [23], sideRow: 20, near: 21...22),
     Look(lid: 0x5c5c5c, front: [17, 19], frontRow: 19, side: [20, 22], sideRow: 22, near: 20...22),
     Look(lid: 0x3c3c3c, front: [16, 18], frontRow: 19, side: [23], sideRow: 21, near: 21...22),
+    Look(lid: 0x5e574c, front: [16, 18], frontRow: 19, side: [23], sideRow: 21, near: 21...22),
 ]
 
 func load(_ path: String, _ frame: Int) -> Pixels {

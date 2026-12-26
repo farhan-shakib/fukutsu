@@ -32,4 +32,4 @@ The snowflake icon is from [Material UI](https://github.com/mui/material-ui), un
 
 ## Pet Cats Pack
 
-The cat is from the [Pet Cats Pack](https://luizmelo.itch.io/pet-cat-pack) by LuizMelo, released under Creative Commons Zero (CC0). The pictures of it being held (`Hang.png`) were made for Fukutsu from that pack.
+The cat is from the [Pet Cats Pack](https://luizmelo.itch.io/pet-cat-pack) by LuizMelo, released under Creative Commons Zero (CC0). The pictures of it being held (`Hang.png`), its small calm movements (`Calm.png`) and the calico cat were made for Fukutsu from that pack.

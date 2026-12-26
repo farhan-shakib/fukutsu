@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// Six cats, each living in its own square. A click sends that one out.
+/// Seven cats, each living in its own square. A click sends that one out.
 struct CatPicker: View {
     @EnvironmentObject private var store: Store
 
-    private static let names = ["Ginger", "Black", "Siamese", "Hairless", "Fluffy white", "Gray tabby"]
+    private static let names = ["Ginger", "Black", "Siamese", "Hairless", "Fluffy white", "Gray tabby", "Calico"]
 
     var body: some View {
         let out = store.data.settings.cat ?? 1
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 100, maximum: 100), spacing: 10)], alignment: .leading, spacing: 10) {
-            ForEach(1...6, id: \.self) { cat in
+            ForEach(1...7, id: \.self) { cat in
                 Button { store.arrange { $0.settings.cat = cat } } label: {
                     CatSquare(cat: cat)
                         .overlay(RoundedRectangle(cornerRadius: 10)
