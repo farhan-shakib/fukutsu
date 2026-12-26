@@ -22,7 +22,22 @@ A task can be due every day, on chosen weekdays, or a number of times a week. Sk
 
 Plants grow with your habits. A day with something finished gives one point, and a day with everything finished gives two. There are twenty-three, from a mushroom that blooms after one point to a royal poinciana that takes 150. The one you choose stands at the bottom of the screen and on Home. It never shrinks, whatever kind of week you have.
 
-A companion lives down there too: one of seven cats, a Bengal tiger cub or a lion cub. It sleeps until something is finished, brings up tasks when they are due, leaves you alone while you are doing them, and celebrates finished days. Point at it and press the button beside it, and it does something at random. Tilt a MacBook that has a motion sensor, and it slides toward the lower side, holding on. The companion and the plants can be turned off in Settings > Mascot.
+A companion lives down there too: one of seven cats, a Bengal tiger cub or a lion cub. It sleeps until something is finished, and celebrates finished days. Point at it and press the button beside it, and it does something at random. Tilt a MacBook that has a motion sensor, and it slides toward the lower side, holding on. The companion and the plants can be turned off in Settings > Mascot.
+
+### It reminds you
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/reminder-dark.png">
+  <img src="docs/reminder-light.png" width="550" alt="The calico cat asks about a task called Walk, in a bubble with the buttons Done, Doing and Later.">
+</picture>
+
+When a task is due, at its reminder or when its time on the timetable begins, your companion runs over, meows and asks about it in a small bubble:
+
+- **Done** ticks it off.
+- **Doing** leaves you alone until the task's time ends.
+- **Later** asks again in 10 minutes.
+
+If you don't answer, it meows again after 3 and 6 minutes.
 
 ## Timetable
 
