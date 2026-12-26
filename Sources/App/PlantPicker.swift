@@ -75,7 +75,7 @@ struct PlantDebug: View {
             Text("Real").tag(PlantStage?.none)
             ForEach(PlantStage.allCases, id: \.self) { Text($0.rawValue).tag(PlantStage?.some($0)) }
         }
-        .pickerStyle(.segmented).fixedSize().disabled(store.data.garden.plant == nil)
+        .pickerStyle(.segmented).fixedSize().disabled(store.data.plant == nil)
         HStack(spacing: 10) {
             Button("Make the Cat Interact") { doing = store.playCat() }.disabled(store.data.settings.showCat != true)
             if let doing { Text(doing).foregroundStyle(Color.quiet) }

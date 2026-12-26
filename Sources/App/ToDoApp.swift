@@ -67,6 +67,8 @@ struct RootView: View {
     @EnvironmentObject private var store: Store
     @State private var page = Page.home
     @State private var editing: Editing?
+    @State private var settingsTab = SettingsView.Tab.general
+    @State private var toPlants = false
     @AppStorage("hideSidebar") private var hideSidebar = false
     @Environment(\.openWindow) private var openWindow
 
@@ -78,13 +80,13 @@ struct RootView: View {
                 .allowsHitTesting(!hideSidebar).accessibilityHidden(hideSidebar)
             Group {
                 switch page {
-                case .home: GridView(only: nil, editing: $editing)
+                case .home: GridView(only: nil, editing: $editing) { (settingsTab, toPlants, page) = (.mascot, true, .settings) }
                 case .group(let id): GridView(only: id, editing: $editing).id(id)
                 case .timetable: TimetableView(editing: $editing)
                 case .todos: TodosView(editing: $editing)
                 case .year: YearView()
                 case .review: ReviewView()
-                case .settings: SettingsView()
+                case .settings: SettingsView(tab: $settingsTab, toPlants: toPlants)
                 case .about: AboutView()
                 case .stats: StatsView()
                 case .insights: InsightsView()
@@ -107,6 +109,9 @@ struct RootView: View {
         .onAppear { MainWindow.open = { openWindow(id: "main") } }
         .onChange(of: store.groups) { _, groups in
             if case .group(let id) = page, !groups.contains(where: { $0.id == id }) { page = .home }
+        }
+        .onChange(of: page) { _, now in
+            if now != .settings { (settingsTab, toPlants) = (.general, false) }
         }
         .onChange(of: store.showAbout, initial: true) { _, show in
             if show { page = .about; store.showAbout = false }

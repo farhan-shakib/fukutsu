@@ -4,27 +4,32 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @EnvironmentObject private var store: Store
     @State private var restoring: URL?
-    @State private var tab = Tab.general
+    @Binding var tab: Tab
+    /// Starts at the plants, for whoever comes from Home to choose one.
+    let toPlants: Bool
 
-    private enum Tab: String, CaseIterable { case general = "General", dates = "Dates", mascot = "Mascot", backup = "Backup" }
+    enum Tab: String, CaseIterable { case general = "General", dates = "Dates", mascot = "Mascot", backup = "Backup" }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                PageTitle("Settings")
-                Picker("Settings", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue) } }
-                    .pickerStyle(.segmented).labelsHidden().fixedSize()
-                switch tab {
-                case .general: general
-                case .dates: dates
-                case .mascot: mascot
-                case .backup: backup
+        ScrollViewReader { page in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    PageTitle("Settings")
+                    Picker("Settings", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue) } }
+                        .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    switch tab {
+                    case .general: general
+                    case .dates: dates
+                    case .mascot: mascot
+                    case .backup: backup
+                    }
                 }
+                .font(.system(size: 13))
+                .frame(maxWidth: 680, alignment: .leading)
+                .padding(.horizontal, 40).padding(.top, 48).padding(.bottom, 32)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .font(.system(size: 13))
-            .frame(maxWidth: 680, alignment: .leading)
-            .padding(.horizontal, 40).padding(.top, 48).padding(.bottom, 32)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .onAppear { if toPlants { page.scrollTo("Plants", anchor: UnitPoint(x: 0, y: 0.07)) } }
         }
         .confirmationDialog("Restore “\(restoring?.lastPathComponent ?? "")”?", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), presenting: restoring) { url in
             Button("Restore") { store.restore(from: url) }
@@ -81,9 +86,13 @@ struct SettingsView: View {
             if store.data.settings.showCat == true { CatPicker() }
         }
         part("Plants") {
+            Toggle("Show plants", isOn: Binding(
+                get: { store.data.settings.hidePlants != true },
+                set: { [today = store.today] on in store.arrange { $0.showPlants(on, today: today) } }))
+                .toggleStyle(.switch).controlSize(.small)
             Text("Deploy one, and it grows a day whenever you finish something, or two when you finish everything. It never shrinks, and keeps its days when you return it. Drag it by its pot.")
                 .foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
-            PlantPicker()
+            if store.data.settings.hidePlants != true { PlantPicker() }
         }
         part("Debug") { PlantDebug() }
     }
@@ -113,7 +122,7 @@ struct SettingsView: View {
 
     private func part(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.system(size: 14, weight: .bold))
+            Text(title).font(.system(size: 14, weight: .bold)).id(title)
             Rectangle().fill(Color.hairline).frame(height: 1)
             content()
         }

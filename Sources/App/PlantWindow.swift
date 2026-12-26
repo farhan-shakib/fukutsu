@@ -66,7 +66,7 @@ final class PlantWindow {
     }
 
     private func look() {
-        guard let plant = store.data.garden.plant else { return leave() }
+        guard let plant = store.data.plant else { return leave() }
         let stage = store.stage
         let now = Look(plant: plant, part: stage?.part ?? store.data.garden.part(plant),
                        night: stage.map { $0 == .night } ?? GardenPlan.isNight(TimeRange.minutes(Date())), shut: shut)

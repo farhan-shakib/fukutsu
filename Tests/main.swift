@@ -291,6 +291,13 @@ let oldTree = cat([task(.check, ["2026-12-20": 1, "2026-12-19": 1])]) { $0.setti
 let moved = try! JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(oldTree))
 check(moved.garden.plant == .cherry && moved.garden[.cherry].total == 3 && moved.settings.showTree == nil, "the cherry tree keeps the days it had")
 check(try! JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(moved)) == moved, "and only moves over once")
+pot = garden(.crocus, since: Day.add(-3, to: today), [task(.check, [Day.add(-3, to: today): 1])])
+pot.showPlants(false, today: today)
+pot.tasks = [task(.check, [yesterday: 1, today: 1])]; GardenPlan.grow(&pot, today: today)
+check(pot.plant == nil && pot.garden.plant == .crocus && total(pot, .crocus) == 2, "a plant rests while plants are turned off")
+pot.showPlants(true, today: today); GardenPlan.grow(&pot, today: today)
+check(pot.plant == .crocus && pot.settings.hidePlants == nil && total(pot, .crocus) == 4, "and goes on from today when they are back")
+check(AppData().settings.hidePlants == nil && AppData().plant == nil, "plants are on at first, with none out")
 check(GardenPlan.isNight(1080) && GardenPlan.isNight(359) && !GardenPlan.isNight(360) && !GardenPlan.isNight(1079), "night is from 18:00 to 6:00")
 
 setenv("TODO_DATA_DIR", NSTemporaryDirectory() + "todo-test-\(UUID().uuidString)", 1)

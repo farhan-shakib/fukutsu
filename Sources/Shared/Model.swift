@@ -156,6 +156,8 @@ struct AppSettings: Codable, Equatable {
     var cat: Int?
     /// Only read, from when the cherry tree was the one plant.
     var showTree: Bool?
+    /// Turns the plants off, on the screen and on Home.
+    var hidePlants: Bool?
     /// Where the plant stands, from 0 at the left edge to 1 at the right.
     var treeAt: Double?
     var hideHijri: Bool?
@@ -229,6 +231,16 @@ struct AppData: Codable, Equatable {
         // A task whose group is missing would otherwise never be shown.
         let known = Set(groups.map(\.id))
         for i in tasks.indices where tasks[i].groupID.map({ !known.contains($0) }) == true { tasks[i].groupID = nil }
+    }
+
+    /// The plant that is out, unless plants are turned off.
+    var plant: Plant? { settings.hidePlants == true ? nil : garden.plant }
+
+    /// While they are off the plant rests, so days in between never count.
+    mutating func showPlants(_ on: Bool, today: String) {
+        guard on != (settings.hidePlants != true) else { return }
+        settings.hidePlants = on ? nil : true
+        if on, garden.plant != nil { garden.since = today }
     }
 
     func color(_ t: TaskItem) -> TaskColor {

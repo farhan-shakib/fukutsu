@@ -38,6 +38,7 @@ struct GridView: View {
     /// Shows one group; nil shows everything.
     let only: UUID?
     @Binding var editing: Editing?
+    var choosePlant: () -> Void = {}
     @State private var offset = 0
     @State private var deleting: TaskItem?
     @State private var dragging: DragItem?
@@ -93,7 +94,7 @@ struct GridView: View {
             .padding(.top, 44).padding(.bottom, 20)
             HStack(spacing: 0) {
                 Color.clear.frame(width: nameWidth, height: 1)
-                    .overlay(alignment: .leading) { if only == nil { PlantRing() } }
+                    .overlay(alignment: .leading) { if only == nil { PlantRing(choose: choosePlant) } }
                 ForEach(days, id: \.self) { d in
                     let isToday = d == store.today
                     DayHeader(day: d, isToday: isToday) { editing = .pause(d) }.frame(width: cell)
