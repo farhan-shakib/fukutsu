@@ -1,11 +1,12 @@
 import SwiftUI
 
 /// The plant that is out, on a card that stays in the corner of Home: a ring that fills as it grows, its name and its count.
-/// Without one, a plus sign to choose one.
+/// A click on the ring offers to replace or remove it. Without a plant, a plus sign to choose one.
 struct PlantRing: View {
     static let height: CGFloat = 96
     @EnvironmentObject private var store: Store
     private let size: CGFloat = 72, line: CGFloat = 4.5
+    @State private var open = false
 
     var body: some View {
         Group { if let plant = store.data.plant { growing(plant) } else { empty } }
@@ -38,16 +39,26 @@ struct PlantRing: View {
         let bloomed = stage == nil ? garden[plant].bloomed : part >= 1 ? garden[plant].bloomed ?? store.today : nil
         let count = stage == nil ? garden.count(plant) : Int(part * Double(plant.days))
         HStack(spacing: 13) {
-            TimelineView(.everyMinute) { now in
-                picture(plant, part, night: stage.map { $0 == .night } ?? GardenPlan.isNight(TimeRange.minutes(now.date)))
+            Button { open = true } label: {
+                TimelineView(.everyMinute) { now in
+                    picture(plant, part, night: stage.map { $0 == .night } ?? GardenPlan.isNight(TimeRange.minutes(now.date)))
+                }
+                .frame(width: size, height: size)
+                .background(track)
+                .overlay(Circle().inset(by: line / 2).trim(from: 0, to: part)
+                    .stroke(TaskColor.green.shade, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .rotationEffect(.degrees(-90)).opacity(part > 0 ? 1 : 0))
+                .animation(.easeOut(duration: 0.4), value: part)
+                .contentShape(Circle())
             }
-            .frame(width: size, height: size)
-            .background(track)
-            .overlay(Circle().inset(by: line / 2).trim(from: 0, to: part)
-                .stroke(TaskColor.green.shade, style: StrokeStyle(lineWidth: line, lineCap: .round))
-                .rotationEffect(.degrees(-90)).opacity(part > 0 ? 1 : 0))
-            .animation(.easeOut(duration: 0.4), value: part)
-            .accessibilityElement(children: .ignore)
+            .buttonStyle(.plain).help("Replace or remove")
+            .popover(isPresented: $open, arrowEdge: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    row("Replace", "arrow.triangle.2.circlepath", action: choose)
+                    row("Remove", "tray.and.arrow.down") { store.arrange { $0.garden.putAway() } }
+                }
+                .padding(8).frame(width: 150)
+            }
             .accessibilityLabel(plant.name + (bloomed != nil ? ", in full bloom" : ", \(count) of \(plant.days) days"))
             VStack(alignment: .leading, spacing: 3) {
                 Text(plant.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.ink).accessibilityHidden(true)
@@ -59,14 +70,21 @@ struct PlantRing: View {
                             .padding(.horizontal, 11).frame(height: 22).background(Capsule().fill(Color.brand)).contentShape(Capsule())
                     }
                     .buttonStyle(.plain).padding(.top, 2).accessibilityLabel("Choose the next plant")
-                } else {
-                    Button(action: choose) {
-                        Text("Replace").font(.system(size: 12)).foregroundStyle(Color.brand).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).accessibilityLabel("Replace \(plant.name)")
                 }
             }
         }
+    }
+
+    private func row(_ name: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button { open = false; action() } label: {
+            HStack(spacing: 8) {
+                Image(systemName: symbol).frame(width: 18).foregroundStyle(Color.quiet)
+                Text(name).foregroundStyle(Color.ink)
+                Spacer()
+            }
+            .font(.system(size: 13)).padding(.horizontal, 8).frame(height: 28).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder private func picture(_ plant: Plant, _ part: Double, night: Bool) -> some View {
