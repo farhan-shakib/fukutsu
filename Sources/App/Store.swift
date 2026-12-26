@@ -149,7 +149,7 @@ final class Store: ObservableObject {
     func deleteTodo(_ id: UUID) { arrange { $0.todos.removeAll { $0.id == id } } }
 
     /// The plant in full bloom that waits for the next one.
-    var spentPlant: Plant? { data.needsNextPlant ? data.garden.plant : nil }
+    var spentPlant: Plant? { data.needsNextPlant ? data.plant : nil }
 
     /// It stays out, and nobody asks again.
     func keepPlant(_ p: Plant) {

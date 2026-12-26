@@ -295,17 +295,25 @@ pot = garden(.crocus, since: Day.add(-3, to: today), [task(.check, [Day.add(-3, 
 pot.settings.hideHomePlant = true
 pot.tasks = [task(.check, [yesterday: 1, today: 1])]; GardenPlan.grow(&pot, today: today)
 check(pot.garden.plant == .crocus && total(pot, .crocus) > 2, "a plant hidden on Home stays out and keeps growing")
+pot = garden(.crocus, since: Day.add(-3, to: today), [task(.check, [Day.add(-3, to: today): 1])])
+pot.showPlants(false, today: today)
+pot.tasks = [task(.check, [yesterday: 1, today: 1])]; GardenPlan.grow(&pot, today: today)
+check(pot.plant == nil && pot.garden.plant == .crocus && total(pot, .crocus) == 2, "a plant rests while plants are turned off")
+pot.showPlants(true, today: today); GardenPlan.grow(&pot, today: today)
+check(pot.plant == .crocus && pot.settings.hidePlants == nil && total(pot, .crocus) == 4, "and goes on from today when they are back")
 pot = garden(.mushroom, [ticked])
 check(pot.needsNextPlant && !garden(.mushroom, [ticked, task()]).needsNextPlant && !AppData().needsNextPlant, "a plant in full bloom asks for the next one")
 var asked = pot; asked.settings.hideHomePlant = true
 check(asked.needsNextPlant, "also while it is hidden on Home")
+asked = pot; asked.showPlants(false, today: today)
+check(!asked.needsNextPlant, "but not while plants are turned off")
 asked = pot; asked.garden.plants["mushroom"]?.kept = true
-check(!asked.needsNextPlant, "but not once it may stay")
+check(!asked.needsNextPlant, "nor once it may stay")
 asked.tasks = [task()]; GardenPlan.grow(&asked, today: today)
 check(asked.garden[.mushroom].kept == nil, "which is forgotten when the bloom is undone")
 asked = pot; for p in Plant.allCases { asked.garden.plants[p.rawValue] = Grown(bloomed: today) }
 check(!asked.needsNextPlant, "nor when all of them have bloomed")
-check(AppData().settings.hideHomePlant == nil && AppData().garden.plant == nil, "Home shows plants at first, with none out")
+check(AppData().settings.hidePlants == nil && AppData().settings.hideHomePlant == nil && AppData().plant == nil, "plants are on at first, with none out")
 check(GardenPlan.isNight(1080) && GardenPlan.isNight(359) && !GardenPlan.isNight(360) && !GardenPlan.isNight(1079), "night is from 18:00 to 6:00")
 
 setenv("TODO_DATA_DIR", NSTemporaryDirectory() + "todo-test-\(UUID().uuidString)", 1)

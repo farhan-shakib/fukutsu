@@ -108,16 +108,20 @@ struct SettingsView: View {
                 .toggleStyle(.switch).controlSize(.small)
             Text("It lives at the bottom of your screen, wakes up as you tick things off, and tells you when a task is due.")
                 .foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
-            if store.data.settings.showCat == true { CatPicker() }
+            CatPicker().off(store.data.settings.showCat != true, fade: 1)
         }
         part("Plants") {
+            Toggle("Show plants", isOn: Binding(
+                get: { store.data.settings.hidePlants != true },
+                set: { [today = store.today] on in store.arrange { $0.showPlants(on, today: today) } }))
+                .toggleStyle(.switch).controlSize(.small)
             Toggle("Show on Home", isOn: Binding(
                 get: { store.data.settings.hideHomePlant != true },
                 set: { on in store.arrange { $0.settings.hideHomePlant = on ? nil : true } }))
-                .toggleStyle(.switch).controlSize(.small)
+                .toggleStyle(.switch).controlSize(.small).disabled(store.data.settings.hidePlants == true)
             Text("Deploy one, and it grows a day whenever you finish something, or two when you finish everything. It never shrinks, and keeps its days when you return it. Drag it by its pot.")
                 .foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
-            PlantPicker()
+            PlantPicker().off(store.data.settings.hidePlants == true)
         }
     }
 
@@ -168,4 +172,9 @@ struct SettingsView: View {
         guard p.runModal() == .OK else { return }
         restoring = p.url
     }
+}
+
+private extension View {
+    /// Gray, and without clicks, while what they choose is turned off. Buttons already fade by themselves then, so the cats need no more.
+    func off(_ off: Bool, fade: Double = 0.6) -> some View { disabled(off).saturation(off ? 0 : 1).opacity(off ? fade : 1) }
 }

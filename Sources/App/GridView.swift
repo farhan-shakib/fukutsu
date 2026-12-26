@@ -72,7 +72,7 @@ struct GridView: View {
         } message: { _ in Text("Its whole history is deleted too. This can't be undone.") }
     }
 
-    private var showsPlant: Bool { only == nil && store.data.settings.hideHomePlant != true }
+    private var showsPlant: Bool { only == nil && store.data.settings.hidePlants != true && store.data.settings.hideHomePlant != true }
 
     // MARK: Header
 

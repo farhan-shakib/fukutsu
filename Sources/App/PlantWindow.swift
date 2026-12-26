@@ -51,7 +51,7 @@ final class PlantWindow {
     }
 
     private func look() {
-        guard let plant = store.data.garden.plant else { return leave() }
+        guard let plant = store.data.plant else { return leave() }
         let now = Look(plant: plant, part: store.data.garden.part(plant), night: GardenPlan.isNight(TimeRange.minutes(Date())), shut: shut)
         let before = shown
         if before != now {

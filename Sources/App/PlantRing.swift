@@ -9,7 +9,7 @@ struct PlantRing: View {
     @State private var open = false
 
     var body: some View {
-        Group { if let plant = store.data.garden.plant { growing(plant) } else { empty } }
+        Group { if let plant = store.data.plant { growing(plant) } else { empty } }
             .lineLimit(1).fixedSize()
             .padding(.leading, 12).padding(.trailing, 18).frame(height: Self.height)
             .background(RoundedRectangle(cornerRadius: 16).fill(Color.page).shadow(color: .black.opacity(0.12), radius: 10, y: 3))
