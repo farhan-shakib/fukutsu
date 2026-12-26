@@ -65,6 +65,8 @@ struct Grown: Codable, Equatable {
     var bloomed: String?
     /// That moment has been celebrated.
     var cheered: Bool?
+    /// It may stay out in full bloom, without being asked for the next one.
+    var kept: Bool?
 
     var total: Double { Double(before ?? 0) + days.values.reduce(0, +) }
 }
@@ -133,7 +135,7 @@ enum GardenPlan {
             if new > g.days[day] ?? 0 { g.days[day] = new }
         }
         g.bloomed = g.total + 0.001 >= Double(plant.days) ? g.bloomed ?? today : nil
-        if g.bloomed == nil { g.cheered = nil }
+        if g.bloomed == nil { (g.cheered, g.kept) = (nil, nil) }
         if g != d.garden[plant] { d.garden.plants[plant.rawValue] = g }
     }
 

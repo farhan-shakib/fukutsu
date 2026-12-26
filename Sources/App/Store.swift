@@ -5,6 +5,8 @@ import WidgetKit
 final class Store: ObservableObject {
     /// Set by the app menu; the window then turns to the About page.
     @Published var showAbout = false
+    /// Set to choose a plant; the window then turns to the plants in Settings.
+    @Published var choosePlant = false
 
     @Published private(set) var data = AppData()
     var tasks: [TaskItem] { data.tasks }
@@ -147,6 +149,17 @@ final class Store: ObservableObject {
     }
 
     func deleteTodo(_ id: UUID) { arrange { $0.todos.removeAll { $0.id == id } } }
+
+    /// The plant in full bloom that waits for the next one. The stage picked under Debug counts too.
+    var spentPlant: Plant? {
+        if let stage { return stage.part >= 1 ? data.plant : nil }
+        return data.needsNextPlant ? data.plant : nil
+    }
+
+    /// It stays out, and nobody asks again.
+    func keepPlant(_ p: Plant) {
+        arrange { if $0.garden[p].bloomed != nil { $0.garden.plants[p.rawValue]?.kept = true } }
+    }
 
     /// For trying out: the cat does the next thing it can do with the plant, and this says what.
     func playCat() -> String { cat?.playNext() ?? "The cat is off." }

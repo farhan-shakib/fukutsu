@@ -141,7 +141,14 @@ final class Cat {
 
     private var mood: CatPlan.Mood?
     private var done: Int?
-    private var item: Timetable.Item?
+    /// What it asks about: something to do, or a plant in full bloom.
+    private enum Ask {
+        case item(Timetable.Item), plant(Plant)
+        var isPlant: Bool { if case .plant = self { true } else { false } }
+    }
+    private var item: Ask?
+    /// It asked for the next plant today, or since this stage was picked.
+    private var offered = false
     private var later: [UUID: Int] = [:]
     private var day = ""
 
@@ -168,21 +175,42 @@ final class Cat {
         let changed = cat != chosen
         cat = chosen
         if panel == nil { arrive() } else if changed, !held { tick() }
-        if day != store.today { (day, later, done) = (store.today, [:], nil) }
+        if day != store.today { (day, later, done, offered) = (store.today, [:], nil, false) }
+        if store.spentPlant == nil { offered = false }
 
         let now = CatPlan.mood(store.data, stats: store.stats)
         let before = mood
         mood = now
         let tally = CatPlan.tally(store.data, stats: store.stats), more = tally.done > done ?? .max
         done = tally.done
-        if let shown = item, !CatPlan.open(store.data, stats: store.stats).contains(where: { $0.id == shown.id }) { dismiss() }
+        if let shown = item, !stands(shown) { dismiss() }
         if now != .asleep, more, now != .finished || before == .finished {
             cheer(CatPlan.hops(done: tally.done, left: tally.left), asleep: before == .asleep)
         } else if before != now {
             react(from: before, to: now)
         }
-        if item == nil, !busy, let next = CatPlan.due(store.data, stats: store.stats, minute: TimeRange.minutes(Date()), later: later).first {
-            bringUp(next, asleep: before != .awake && before != .finished)
+        guard !busy else { return }
+        let asleep = before != .awake && before != .finished
+        if let next = CatPlan.due(store.data, stats: store.stats, minute: TimeRange.minutes(Date()), later: later).first {
+            // Something to do comes before the next plant, which can wait.
+            if item?.isPlant == true { dismiss() }
+            if item == nil { bringUp(.item(next), asleep: asleep) }
+        } else if item == nil, let plant = nextPlant {
+            bringUp(.plant(plant), asleep: asleep)
+        }
+    }
+
+    /// The plant to ask about, once its bloom has been celebrated.
+    private var nextPlant: Plant? {
+        guard !offered, let p = store.spentPlant, store.stage != nil || store.data.garden[p].cheered == true else { return nil }
+        return p
+    }
+
+    /// Whether it is still worth asking.
+    private func stands(_ ask: Ask) -> Bool {
+        switch ask {
+        case .item(let i): CatPlan.open(store.data, stats: store.stats).contains { $0.id == i.id }
+        case .plant(let p): store.spentPlant == p
         }
     }
 
@@ -195,7 +223,8 @@ final class Cat {
             guard before != nil, let area else { return act([]) }
             let up = (before == .asleep ? [.once(.stretch)] : []) + [hop()]
             if let at = plantSpot {
-                act(up + laps(at) + nap(at))
+                // No nap yet when there is something to ask.
+                act(up + laps(at) + (store.spentPlant == nil || offered ? nap(at) : []))
                 playful = 3
             } else {
                 // A lap to the far side and back towards the middle.
@@ -385,7 +414,7 @@ final class Cat {
         return [go(.walk, at + (left ? -beside : beside))] + knead() + [.hold(.sleep, seconds), .once(.stretch)]
     }
 
-    private func bringUp(_ next: Timetable.Item, asleep: Bool) {
+    private func bringUp(_ next: Ask, asleep: Bool) {
         guard let area else { return }
         item = next
         let x = spot.x + max(-240, min(240, (area.lowerBound + area.upperBound) / 2 - spot.x))
@@ -397,7 +426,7 @@ final class Cat {
 
     /// What to do when there is nothing left to do.
     private func pass() -> [Step] {
-        if item != nil, bubble != nil, nags < CatPlan.nags, Date().timeIntervalSince(asked) > Double(nags + 1) * CatPlan.nag * 60 {
+        if item?.isPlant == false, bubble != nil, nags < CatPlan.nags, Date().timeIntervalSince(asked) > Double(nags + 1) * CatPlan.nag * 60 {
             nags += 1
             return [go(.walk, post - 80), go(.walk, post + 80), go(.walk, post), .once(.meow, times: 3, speed: 6)]
         }
@@ -659,8 +688,13 @@ final class Cat {
 
     private func speak() {
         guard let item, bubble == nil else { return }
-        let counts = if case .task(let t) = item { t.kind == .count } else { false }
-        let body = CatBubble(name: item.name, action: counts ? "Enter number" : "Done",
+        let text: String, action: String, other: String
+        switch item {
+        case .plant(let p): (text, action, other) = ("\(p.name) is in full bloom. What shall we grow next?", "Choose next", "Keep it")
+        case .item(.task(let t)) where t.kind == .count: (text, action, other) = (t.name, "Enter number", "Later")
+        case .item(let i): (text, action, other) = (i.name, "Done", "Later")
+        }
+        let body = CatBubble(name: text, action: action, other: other,
                              act: { [weak self] in self?.answer(done: true) },
                              later: { [weak self] in self?.answer(done: false) })
         let host = BubbleHost(rootView: body)
@@ -672,7 +706,7 @@ final class Cat {
         placeBubble()
         p.orderFrontRegardless()
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
-                             userInfo: [.announcement: "\(item.name) is due", .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+                             userInfo: [.announcement: item.isPlant ? text : "\(text) is due", .priority: NSAccessibilityPriorityLevel.medium.rawValue])
     }
 
     private func placeBubble() {
@@ -691,7 +725,21 @@ final class Cat {
     }
 
     private func answer(done: Bool) {
-        guard let item else { return }
+        guard let ask = item else { return }
+        guard case .item(let item) = ask else {
+            guard case .plant(let p) = ask else { return }
+            offered = true
+            dismiss()
+            if done {
+                store.choosePlant = true
+                MainWindow.show()
+            } else {
+                store.keepPlant(p)
+                act([hop()])
+                busy = true
+            }
+            return
+        }
         if done, case .todo(let t) = item { return store.toggleTodo(t.id) }
         if done, case .task(let t) = item, t.kind == .check { return store.setValue(t.id, day: store.today, 1) }
         // Put off, or waiting for a number: ask again if it is still open then.
@@ -709,17 +757,22 @@ private final class BubbleHost: NSHostingView<CatBubble> {
 
 private struct CatBubble: View {
     let name: String
-    let action: String
+    let action: String, other: String
     let act: () -> Void
     let later: () -> Void
+
+    /// As wide as the text, up to where it wraps. The window asks for its size only once, so this can't be left open.
+    private var width: CGFloat {
+        min(220, ceil((name as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 14, weight: .semibold)]).width) + 1)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(name).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.ink)
-                .lineLimit(2).frame(maxWidth: 220, alignment: .leading).fixedSize()
+                .lineLimit(3).fixedSize(horizontal: false, vertical: true).frame(width: width, alignment: .leading)
             HStack(spacing: 8) {
                 button(action, act, fill: .brand, text: .page)
-                button("Later", later, fill: Color.ink.opacity(0.08), text: .ink)
+                button(other, later, fill: Color.ink.opacity(0.08), text: .ink)
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 12)

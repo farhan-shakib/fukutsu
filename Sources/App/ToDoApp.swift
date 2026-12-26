@@ -69,6 +69,7 @@ struct RootView: View {
     @State private var editing: Editing?
     @State private var settingsTab = SettingsView.Tab.general
     @State private var toPlants = false
+    @State private var visit = 0
     @AppStorage("hideSidebar") private var hideSidebar = false
     @Environment(\.openWindow) private var openWindow
 
@@ -80,13 +81,13 @@ struct RootView: View {
                 .allowsHitTesting(!hideSidebar).accessibilityHidden(hideSidebar)
             Group {
                 switch page {
-                case .home: GridView(only: nil, editing: $editing) { (settingsTab, toPlants, page) = (.mascot, true, .settings) }
+                case .home: GridView(only: nil, editing: $editing)
                 case .group(let id): GridView(only: id, editing: $editing).id(id)
                 case .timetable: TimetableView(editing: $editing)
                 case .todos: TodosView(editing: $editing)
                 case .year: YearView()
                 case .review: ReviewView()
-                case .settings: SettingsView(tab: $settingsTab, toPlants: toPlants)
+                case .settings: SettingsView(tab: $settingsTab, toPlants: toPlants).id(visit)
                 case .about: AboutView()
                 case .stats: StatsView()
                 case .insights: InsightsView()
@@ -115,6 +116,12 @@ struct RootView: View {
         }
         .onChange(of: store.showAbout, initial: true) { _, show in
             if show { page = .about; store.showAbout = false }
+        }
+        .onChange(of: store.choosePlant, initial: true) { _, choose in
+            guard choose else { return }
+            (settingsTab, toPlants, page, store.choosePlant) = (.mascot, true, .settings, false)
+            // A new page, so that it starts at the plants even when Settings was open already.
+            visit += 1
         }
         .sheet(item: $editing) { e in
             switch e {

@@ -38,7 +38,6 @@ struct GridView: View {
     /// Shows one group; nil shows everything.
     let only: UUID?
     @Binding var editing: Editing?
-    var choosePlant: () -> Void = {}
     @State private var offset = 0
     @State private var deleting: TaskItem?
     @State private var dragging: DragItem?
@@ -60,16 +59,20 @@ struct GridView: View {
                             addButton("Add group") { editing = .group(TaskGroup(name: "")) }.padding(.top, 18)
                         }
                     }
-                    .padding(.bottom, 32)
+                    // The last rows can be scrolled clear of the plant.
+                    .padding(.bottom, showsPlant ? PlantRing.height + 40 : 32)
                 }
             }
             .padding(.horizontal, margin)
             .background(Color.page.onTapGesture { CellButton.endEntry() })
+            .overlay(alignment: .bottomTrailing) { if showsPlant { PlantRing().padding(.trailing, 24).padding(.bottom, 20) } }
         }
         .confirmationDialog("Delete “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { t in
             Button("Delete", role: .destructive) { store.delete(t.id) }
         } message: { _ in Text("Its whole history is deleted too. This can't be undone.") }
     }
+
+    private var showsPlant: Bool { only == nil && store.data.settings.hidePlants != true }
 
     // MARK: Header
 
@@ -94,7 +97,6 @@ struct GridView: View {
             .padding(.top, 44).padding(.bottom, 20)
             HStack(spacing: 0) {
                 Color.clear.frame(width: nameWidth, height: 1)
-                    .overlay(alignment: .leading) { if only == nil { PlantRing(choose: choosePlant) } }
                 ForEach(days, id: \.self) { d in
                     let isToday = d == store.today
                     DayHeader(day: d, isToday: isToday) { editing = .pause(d) }.frame(width: cell)

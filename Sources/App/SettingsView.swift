@@ -5,7 +5,7 @@ struct SettingsView: View {
     @EnvironmentObject private var store: Store
     @State private var restoring: URL?
     @Binding var tab: Tab
-    /// Starts at the plants, for whoever comes from Home to choose one.
+    /// Starts at the plants, for whoever comes to choose one.
     let toPlants: Bool
 
     enum Tab: String, CaseIterable { case general = "General", dates = "Dates", mascot = "Mascot", backup = "Backup" }

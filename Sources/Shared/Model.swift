@@ -236,6 +236,12 @@ struct AppData: Codable, Equatable {
     /// The plant that is out, unless plants are turned off.
     var plant: Plant? { settings.hidePlants == true ? nil : garden.plant }
 
+    /// The plant that is out has nothing left to grow, and another one could.
+    var needsNextPlant: Bool {
+        guard let plant, garden[plant].bloomed != nil, garden[plant].kept != true else { return false }
+        return Plant.allCases.contains { garden[$0].bloomed == nil }
+    }
+
     /// While they are off the plant rests, so days in between never count.
     mutating func showPlants(_ on: Bool, today: String) {
         guard on != (settings.hidePlants != true) else { return }

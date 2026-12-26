@@ -297,6 +297,16 @@ pot.tasks = [task(.check, [yesterday: 1, today: 1])]; GardenPlan.grow(&pot, toda
 check(pot.plant == nil && pot.garden.plant == .crocus && total(pot, .crocus) == 2, "a plant rests while plants are turned off")
 pot.showPlants(true, today: today); GardenPlan.grow(&pot, today: today)
 check(pot.plant == .crocus && pot.settings.hidePlants == nil && total(pot, .crocus) == 4, "and goes on from today when they are back")
+pot = garden(.mushroom, [ticked])
+check(pot.needsNextPlant && !garden(.mushroom, [ticked, task()]).needsNextPlant && !AppData().needsNextPlant, "a plant in full bloom asks for the next one")
+var asked = pot; asked.showPlants(false, today: today)
+check(!asked.needsNextPlant, "but not while plants are turned off")
+asked = pot; asked.garden.plants["mushroom"]?.kept = true
+check(!asked.needsNextPlant, "nor once it may stay")
+asked.tasks = [task()]; GardenPlan.grow(&asked, today: today)
+check(asked.garden[.mushroom].kept == nil, "which is forgotten when the bloom is undone")
+asked = pot; for p in Plant.allCases { asked.garden.plants[p.rawValue] = Grown(bloomed: today) }
+check(!asked.needsNextPlant, "nor when all of them have bloomed")
 check(AppData().settings.hidePlants == nil && AppData().plant == nil, "plants are on at first, with none out")
 check(GardenPlan.isNight(1080) && GardenPlan.isNight(359) && !GardenPlan.isNight(360) && !GardenPlan.isNight(1079), "night is from 18:00 to 6:00")
 

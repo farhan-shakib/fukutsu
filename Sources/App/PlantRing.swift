@@ -1,23 +1,21 @@
 import SwiftUI
 
-/// The plant that is out, for the space beside the days on Home: a ring that fills as it grows, its name and its count.
-/// Without one, a plus sign to choose one. Nothing while plants are turned off.
+/// The plant that is out, on a card that stays in the corner of Home: a ring that fills as it grows, its name and its count.
+/// Without one, a plus sign to choose one.
 struct PlantRing: View {
+    static let height: CGFloat = 96
     @EnvironmentObject private var store: Store
-    /// Opens the plants in Settings.
-    let choose: () -> Void
-    private let line: CGFloat = 4.5
-    /// As large as the days beside it allow. They are taller when both dates show.
-    private var size: CGFloat { store.data.settings.dates == .both ? 72 : 64 }
+    private let size: CGFloat = 72, line: CGFloat = 4.5
 
     var body: some View {
-        if store.data.settings.hidePlants != true {
-            Group { if let plant = store.data.plant { growing(plant) } else { empty } }
-                .lineLimit(1)
-                // A little up, clear of the line below. It never makes the page move.
-                .frame(height: 40).offset(y: -4)
-        }
+        Group { if let plant = store.data.plant { growing(plant) } else { empty } }
+            .lineLimit(1).fixedSize()
+            .padding(.leading, 12).padding(.trailing, 18).frame(height: Self.height)
+            .background(RoundedRectangle(cornerRadius: 16).fill(Color.page).shadow(color: .black.opacity(0.12), radius: 10, y: 3))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.hairline, lineWidth: 1).allowsHitTesting(false))
     }
+
+    private func choose() { store.choosePlant = true }
 
     private var track: some View { Circle().strokeBorder(Color.ink.opacity(0.1), lineWidth: line) }
 
@@ -55,10 +53,18 @@ struct PlantRing: View {
                 Text(plant.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.ink).accessibilityHidden(true)
                 Text(bloomed.map { "Bloomed \(store.data.settings.dayMonth($0).main)" } ?? "\(count)/\(plant.days)")
                     .font(.system(size: 13)).monospacedDigit().foregroundStyle(Color.quiet).accessibilityHidden(true)
-                Button(action: choose) {
-                    Text("Replace").font(.system(size: 12)).foregroundStyle(Color.brand).contentShape(Rectangle())
+                if store.spentPlant == plant {
+                    Button(action: choose) {
+                        Text("Choose next").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.page)
+                            .padding(.horizontal, 11).frame(height: 22).background(Capsule().fill(Color.brand)).contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain).padding(.top, 2).accessibilityLabel("Choose the next plant")
+                } else {
+                    Button(action: choose) {
+                        Text("Replace").font(.system(size: 12)).foregroundStyle(Color.brand).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityLabel("Replace \(plant.name)")
                 }
-                .buttonStyle(.plain).accessibilityLabel("Replace \(plant.name)")
             }
         }
     }
