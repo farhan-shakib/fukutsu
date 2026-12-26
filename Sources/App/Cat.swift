@@ -511,11 +511,10 @@ final class Cat {
         slip = pull != 0 ? max(-900, min(900, slip + pull * CGFloat(passed))) : slip - (slip < 0 ? -brake : brake)
         yarn.slide(slip * CGFloat(passed) * 1.2, within: f)
         spot.x += slip * CGFloat(passed)
-        // Bumps into the edge of the screen, and soon stays there.
+        // The edge of the screen stops him, without a bounce.
         if !area.contains(spot.x) {
             spot.x = min(area.upperBound, max(area.lowerBound, spot.x))
-            slip *= -0.3
-            if abs(slip) < 120 { (slip, settled) = (0, true) }
+            (slip, settled) = (0, true)
         }
         // He runs against it, up the slope.
         if pull != 0, !dozing { facesLeft = pull > 0 }
