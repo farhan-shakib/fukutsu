@@ -23,7 +23,7 @@ struct HelpButton<Content: View>: View {
 struct CatHelp: View {
     var body: some View {
         HelpLine("moon.zzz", "It sleeps until you finish something, then wakes up and wanders along the bottom of your screen.")
-        HelpLine("bell", "When a task is due, it comes and asks. Finish the task right there, or choose Later for 10 minutes.")
+        HelpLine("bell", "When a task is due, it comes and asks. Finish the task right there, or choose Later for 10 minutes. With Doing it comes back only when the task's time on the timetable ends.")
         HelpLine("heart", "It is happy about every task you finish, and most of all about a finished day.")
         HelpLine("pawprint", "Point at it, and press the button beside it to see what it does.")
         HelpLine("hand.raised", "Pick it up with the mouse to move it.")
@@ -41,7 +41,7 @@ struct PlantHelp: View {
         }
         .padding(11).frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 8).fill(Color.ink.opacity(0.05)))
-        HelpLine("flag", "One point is one day of growth. The mushroom blooms after 1, the krishnochura after \(Plant.krishnochura.days).")
+        HelpLine("flag", "One point is one day of growth. The mushroom blooms after 1, the royal poinciana after \(Plant.krishnochura.days).")
         HelpLine("checkmark.shield", "A plant never shrinks, and keeps its points when you return it.")
         HelpLine("hand.raised", "Drag it by its pot to move it.")
     }

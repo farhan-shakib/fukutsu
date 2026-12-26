@@ -150,8 +150,9 @@ struct AppSettings: Codable, Equatable {
     var backupFolder: String?
     var reviewReminder: Bool?
     var hideMenuBar: Bool?
-    /// The cat at the bottom of the screen.
+    /// The cat at the bottom of the screen. false turns it off.
     var showCat: Bool?
+    var catIsOn: Bool { showCat != false }
     /// Which cat it is, 1 to 7. nil is the first, ginger one.
     var cat: Int?
     /// The cat doesn't slide when the Mac is tilted, and the sensor for that stays off.

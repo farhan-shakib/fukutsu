@@ -165,6 +165,8 @@ final class Cat {
     /// It asked for the next plant today.
     private var offered = false
     private var later: [UUID: Int] = [:]
+    /// Being done right now, so it is asked about only at its deadline.
+    private var doing: Set<UUID> = []
     private var day = ""
 
     init(store: Store, plant: PlantWindow) {
@@ -200,12 +202,12 @@ final class Cat {
 
     private func look() {
         defer { checkMotion() }
-        guard store.data.settings.showCat == true else { return leave() }
+        guard store.data.settings.catIsOn else { return leave() }
         let chosen = store.data.settings.cat ?? 1
         let changed = cat != chosen
         cat = chosen
         if panel == nil { arrive() } else if changed, !held { tick() }
-        if day != store.today { (day, later, done, offered) = (store.today, [:], nil, false) }
+        if day != store.today { (day, later, doing, done, offered) = (store.today, [:], [], nil, false) }
         if store.spentPlant == nil { offered = false }
 
         let now = CatPlan.mood(store.data, stats: store.stats)
@@ -221,7 +223,7 @@ final class Cat {
         }
         guard !busy else { return }
         let asleep = before != .awake && before != .finished
-        if let next = CatPlan.due(store.data, stats: store.stats, minute: TimeRange.minutes(Date()), later: later).first {
+        if let next = CatPlan.due(store.data, stats: store.stats, minute: TimeRange.minutes(Date()), later: later, doing: doing).first {
             // Something to do comes before the next plant, which can wait.
             if item?.isPlant == true { dismiss() }
             if item == nil { bringUp(.item(next), asleep: asleep) }
@@ -820,6 +822,7 @@ final class Cat {
         }
         let body = CatBubble(name: text, action: action, other: other,
                              act: { [weak self] in self?.answer(done: true) },
+                             doing: canStart(item) ? { [weak self] in self?.start() } : nil,
                              later: { [weak self] in self?.answer(done: false) })
         let host = FirstClickHost(rootView: body)
         host.frame.size = host.fittingSize
@@ -848,6 +851,22 @@ final class Cat {
         if panel != nil { act([]) }
     }
 
+    /// Not once its deadline has passed: he couldn't come back for it.
+    private func canStart(_ ask: Ask) -> Bool {
+        guard case .item(let i) = ask else { return false }
+        return i.deadline.map { TimeRange.minutes(Date()) < $0 } ?? true
+    }
+
+    /// It is being done now.
+    private func start() {
+        guard case .item(let i) = item else { return }
+        doing.insert(i.id)
+        later[i.id] = nil
+        dismiss()
+        act([hop()])
+        busy = true
+    }
+
     private func answer(done: Bool) {
         guard let ask = item else { return }
         guard case .item(let item) = ask else {
@@ -867,6 +886,7 @@ final class Cat {
         if done, case .todo(let t) = item { return store.toggleTodo(t.id) }
         if done, case .task(let t) = item, t.kind == .check { return store.setValue(t.id, day: store.today, 1) }
         // Put off, or waiting for a number: ask again if it is still open then.
+        doing.remove(item.id)
         later[item.id] = TimeRange.minutes(Date()) + CatPlan.snooze
         dismiss()
         if done { MainWindow.show() } else { sulk() }
@@ -878,6 +898,7 @@ private struct CatBubble: View {
     let name: String
     let action: String, other: String
     let act: () -> Void
+    let doing: (() -> Void)?
     let later: () -> Void
 
     /// As wide as the text, up to where it wraps. The window asks for its size only once, so this can't be left open.
@@ -891,6 +912,7 @@ private struct CatBubble: View {
                 .lineLimit(3).fixedSize(horizontal: false, vertical: true).frame(width: width, alignment: .leading)
             HStack(spacing: 8) {
                 button(action, act, fill: .brand, text: .page)
+                if let doing { button("Doing", doing, fill: Color.ink.opacity(0.08), text: .ink) }
                 button(other, later, fill: Color.ink.opacity(0.08), text: .ink)
             }
         }

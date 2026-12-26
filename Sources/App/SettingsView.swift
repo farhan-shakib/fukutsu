@@ -104,18 +104,18 @@ struct SettingsView: View {
     @ViewBuilder private var mascot: some View {
         part("Cat", help: CatHelp()) {
             Toggle("Show the cat", isOn: Binding(
-                get: { store.data.settings.showCat == true },
-                set: { on in store.arrange { $0.settings.showCat = on ? true : nil } }))
+                get: { store.data.settings.catIsOn },
+                set: { on in store.arrange { $0.settings.showCat = on ? nil : false } }))
                 .toggleStyle(.switch).controlSize(.small)
             if Motion.exists {
                 Toggle("Slide when I tilt the Mac", isOn: Binding(
                     get: { store.data.settings.noSlide != true },
                     set: { on in store.arrange { $0.settings.noSlide = on ? nil : true } }))
-                    .toggleStyle(.switch).controlSize(.small).disabled(store.data.settings.showCat != true)
+                    .toggleStyle(.switch).controlSize(.small).disabled(!store.data.settings.catIsOn)
                 Text("Uses the motion sensor, and a little power. It is read only while the cat can be seen.")
                     .foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
             }
-            CatPicker().off(store.data.settings.showCat != true, fade: 1)
+            CatPicker().off(!store.data.settings.catIsOn, fade: 1)
         }
         part("Plants", help: PlantHelp()) {
             Toggle("Show plants", isOn: Binding(

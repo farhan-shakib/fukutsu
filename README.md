@@ -20,9 +20,9 @@ A task can be due every day, on chosen weekdays, or a number of times a week. Sk
   <img src="docs/mascots-light.png" alt="Pixel art of the seven cats among all seventeen plants in bloom.">
 </picture>
 
-Plants grow with your habits. A day with something finished gives one point, and a day with everything finished gives two. There are seventeen, from a mushroom that blooms after one point to a krishnochura that takes 150. The one you choose stands at the bottom of the screen and on Home. It never shrinks, whatever kind of week you have.
+Plants grow with your habits. A day with something finished gives one point, and a day with everything finished gives two. There are seventeen, from a mushroom that blooms after one point to a royal poinciana that takes 150. The one you choose stands at the bottom of the screen and on Home. It never shrinks, whatever kind of week you have.
 
-A cat can live down there too. It sleeps until something is finished, brings up tasks when they are due, and celebrates finished days. There are seven to choose from. Point at it and press the button beside it, and it does something at random. Tilt a MacBook that has a motion sensor, and it slides toward the lower side, holding on. The cat is off until you turn it on in Settings > Mascot, and the plants can be turned off there.
+A cat can live down there too. It sleeps until something is finished, brings up tasks when they are due, leaves you alone while you are doing them, and celebrates finished days. There are seven to choose from. Point at it and press the button beside it, and it does something at random. Tilt a MacBook that has a motion sensor, and it slides toward the lower side, holding on. The cat and the plants can be turned off in Settings > Mascot.
 
 ## Timetable
 

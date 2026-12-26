@@ -20,6 +20,14 @@ extension Timetable.Item {
         case .todo(let t): t.reminder.map { $0.hour * 60 + $0.minute } ?? t.time?.start
         }
     }
+    /// The end of its timetable block. A task without one has no deadline, and neither has one that runs past midnight.
+    var deadline: Int? {
+        let time = switch self {
+        case .task(let t): t.time
+        case .todo(let t): t.time
+        }
+        return time.flatMap { $0.end > $0.start ? $0.end : nil }
+    }
 }
 
 /// What the cat on the screen feels and says, worked out apart from its window.
@@ -60,9 +68,10 @@ enum CatPlan {
     static func hops(done: Int, left: Int) -> Int { done * 3 >= (done + left) * 2 ? 2 : 1 }
 
     /// Open tasks to bring up at `minute` of today, earliest first. `later` holds
-    /// the minute a put-off task comes back.
-    static func due(_ d: AppData, stats: Stats, minute: Int, later: [UUID: Int] = [:]) -> [Timetable.Item] {
+    /// the minute a put-off task comes back. One of `doing` comes back only at its deadline.
+    static func due(_ d: AppData, stats: Stats, minute: Int, later: [UUID: Int] = [:], doing: Set<UUID> = []) -> [Timetable.Item] {
         open(d, stats: stats).compactMap { item -> (Int, Timetable.Item)? in
+            if doing.contains(item.id) { return item.deadline.flatMap { minute >= $0 ? ($0, item) : nil } }
             if let back = later[item.id] { return minute >= back ? (back, item) : nil }
             guard let at = item.dueMinute, minute >= at, minute < at + window else { return nil }
             return (at, item)

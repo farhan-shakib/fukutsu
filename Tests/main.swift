@@ -248,6 +248,13 @@ check(bringsUp(cat([at9.with { $0.set(1, on: today) }]), 540).isEmpty && bringsU
     && bringsUp(cat([at9]) { $0.paused[today] = .resting }, 540).isEmpty, "done, skipped and paused stay quiet")
 check(bringsUp(cat([]) { $0.todos = [Todo(name: "A", created: today, due: today, reminder: ReminderTime(hour: 9, minute: 0))] }, 540).count == 1, "one-off tasks are brought up too")
 
+do {
+    let block = task().with { $0.time = TimeRange(start: 600, end: 660) }, bare = task().with { $0.reminder = ReminderTime(hour: 10, minute: 0) }, night = task().with { $0.time = TimeRange(start: 1380, end: 60) }
+    func asks(_ t: TaskItem, _ minute: Int, doing: Bool = true) -> Bool { !CatPlan.due(cat([t]), stats: catStats, minute: minute, doing: doing ? [t.id] : []).isEmpty }
+    check(asks(block, 600, doing: false) && !asks(block, 600) && !asks(block, 659) && asks(block, 660) && asks(block, 700), "a task being done comes back at the end of its block")
+    check(!asks(bare, 600) && !asks(bare, 1439) && !asks(night, 1439), "or not again that day without an end")
+    check(AppSettings().catIsOn, "the cat is on at first")
+}
 check(CatPlan.tally(cat([task(), ticked]) { $0.todos = [Todo(name: "A", created: today, due: today), Todo(name: "B", created: today, done: today)] }, stats: catStats) == (2, 2), "the cat counts tasks and one-off tasks, done and left")
 check(CatPlan.hops(done: 1, left: 3) == 1 && CatPlan.hops(done: 2, left: 1) == 2 && CatPlan.hops(done: 1, left: 1) == 1 && CatPlan.hops(done: 5, left: 0) == 2, "happier near the end of the day")
 
@@ -330,10 +337,11 @@ do {
     check(leans(still(0) + still(40), g: 1.6).allSatisfy { $0 == 0 }, "shaking says nothing")
     var front = Tilt(); check((0..<40).allSatisfy { front.add(x: 0, y: 0.5, z: -0.87, at: Double($0) * 0.05) == 0 }, "nor does tilting it to the front or back")
     check(Tilt.pull(20) > Tilt.pull(10) && Tilt.pull(10) > 0 && Tilt.pull(-10) == -Tilt.pull(10), "a steeper slope is faster")
-    var on = AppSettings(); on.showCat = true
+    let on = AppSettings()
     var off = on; off.noSlide = true
+    var hidden = on; hidden.showCat = false
     func needed(_ s: AppSettings, _ v: Bool = true, _ a: Bool = false, _ r: Bool = false) -> Bool { Tilt.needed(s, visible: v, asking: a, reduceMotion: r) }
-    check(needed(on) && !needed(off) && !needed(AppSettings()), "the sensor is on only with the cat, and not when sliding is off")
+    check(needed(on) && !needed(off) && !needed(hidden), "the sensor is on only with the cat, and not when sliding is off")
     check(!needed(on, false) && !needed(on, true, true) && !needed(on, true, false, true), "nor when he can't be seen, asks something, or motion is reduced")
 }
 

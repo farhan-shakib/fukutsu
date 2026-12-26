@@ -22,7 +22,7 @@ enum Plant: String, CaseIterable {
         case .chrysanthemum: "Chrysanthemum"
         case .wisteria: "Wisteria"
         case .cherry: "Cherry tree"
-        case .krishnochura: "Krishnochura"
+        case .krishnochura: "Royal poinciana"
         case .glowshroom: "Glowing mushroom"
         case .spiderLily: "Red spider lily"
         case .flytrap: "Venus flytrap"

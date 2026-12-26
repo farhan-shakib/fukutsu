@@ -26,7 +26,7 @@ struct Tilt {
 
     /// Whether the sensor has to be on: only while a tilt could make a cat slide that someone sees.
     static func needed(_ s: AppSettings, visible: Bool, asking: Bool, reduceMotion: Bool) -> Bool {
-        s.showCat == true && s.noSlide != true && visible && !asking && !reduceMotion
+        s.catIsOn && s.noSlide != true && visible && !asking && !reduceMotion
     }
 
     /// How quickly that speeds him up, in points a second each second.
