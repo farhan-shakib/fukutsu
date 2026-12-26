@@ -21,6 +21,7 @@ final class PlayButton {
         if panel == nil {
             let host = FirstClickHost(rootView: Face(press: press))
             host.frame.size = CGSize(width: Self.size, height: Self.size)
+            host.sizingOptions = []
             panel = NSPanel.floating(host)
         }
         // On one side for as long as it shows, so it doesn't jump when he turns.

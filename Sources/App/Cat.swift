@@ -826,6 +826,8 @@ final class Cat {
                              later: { [weak self] in self?.answer(done: false) })
         let host = FirstClickHost(rootView: body)
         host.frame.size = host.fittingSize
+        // Or SwiftUI makes the window narrower a moment later, and the buttons are cut off.
+        host.sizingOptions = []
         let p = NSPanel.floating(host)
         p.hasShadow = true
         bubble = p
@@ -923,7 +925,7 @@ private struct CatBubble: View {
 
     private func button(_ title: String, _ run: @escaping () -> Void, fill: Color, text: Color) -> some View {
         Button(action: run) {
-            Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(text)
+            Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(text).fixedSize()
                 .padding(.horizontal, 12).frame(height: 26)
                 .background(Capsule().fill(fill)).contentShape(Capsule())
         }.buttonStyle(.plain)
