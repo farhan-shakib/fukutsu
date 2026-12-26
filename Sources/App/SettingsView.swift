@@ -102,8 +102,8 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var mascot: some View {
-        part("Cat", help: CatHelp()) {
-            Toggle("Show the cat", isOn: Binding(
+        part("Companion", help: CatHelp()) {
+            Toggle("Show the companion", isOn: Binding(
                 get: { store.data.settings.catIsOn },
                 set: { on in store.arrange { $0.settings.showCat = on ? nil : false } }))
                 .toggleStyle(.switch).controlSize(.small)
@@ -112,7 +112,7 @@ struct SettingsView: View {
                     get: { store.data.settings.noSlide != true },
                     set: { on in store.arrange { $0.settings.noSlide = on ? nil : true } }))
                     .toggleStyle(.switch).controlSize(.small).disabled(!store.data.settings.catIsOn)
-                Text("Uses the motion sensor, and a little power. It is read only while the cat can be seen.")
+                Text("Uses the motion sensor, and a little power. It is read only while the companion can be seen.")
                     .foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
             }
             CatPicker().off(!store.data.settings.catIsOn, fade: 1)

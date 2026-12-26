@@ -64,7 +64,7 @@ final class PlayButton {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain).onHover { over = $0 }.padding(1)
-            .accessibilityLabel("Play with the cat")
+            .accessibilityLabel("Play with your companion")
         }
     }
 }

@@ -13,16 +13,16 @@ Tasks are rows and days are columns. Click a cell to mark it done, click again t
 
 A task can be due every day, on chosen weekdays, or a number of times a week. Skipped days, and days paused for travel, illness or rest, don't break a streak.
 
-## A cat and a garden
+## A companion and a garden
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/mascots-dark.png">
-  <img src="docs/mascots-light.png" alt="Pixel art of the seven cats among all seventeen plants in bloom.">
+  <img src="docs/mascots-light.png" alt="Pixel art of the seven cats and two cubs among all twenty-three plants in bloom.">
 </picture>
 
-Plants grow with your habits. A day with something finished gives one point, and a day with everything finished gives two. There are seventeen, from a mushroom that blooms after one point to a royal poinciana that takes 150. The one you choose stands at the bottom of the screen and on Home. It never shrinks, whatever kind of week you have.
+Plants grow with your habits. A day with something finished gives one point, and a day with everything finished gives two. There are twenty-three, from a mushroom that blooms after one point to a royal poinciana that takes 150. The one you choose stands at the bottom of the screen and on Home. It never shrinks, whatever kind of week you have.
 
-A cat can live down there too. It sleeps until something is finished, brings up tasks when they are due, leaves you alone while you are doing them, and celebrates finished days. There are seven to choose from. Point at it and press the button beside it, and it does something at random. Tilt a MacBook that has a motion sensor, and it slides toward the lower side, holding on. The cat and the plants can be turned off in Settings > Mascot.
+A companion lives down there too: one of seven cats, a Bengal tiger cub or a lion cub. It sleeps until something is finished, brings up tasks when they are due, leaves you alone while you are doing them, and celebrates finished days. Point at it and press the button beside it, and it does something at random. Tilt a MacBook that has a motion sensor, and it slides toward the lower side, holding on. The companion and the plants can be turned off in Settings > Mascot.
 
 ## Timetable
 
@@ -74,7 +74,7 @@ The script also runs the tests, and stops if one fails. `./dmg.sh` makes the dis
 
 There is no account and the app makes no network requests. Everything is kept in one readable file, `~/Library/Application Support/ToDoGrid/data.json`.
 
-The motion sensor is read only while the cat can be seen, to tell which way the Mac is tilted. Nothing from it is kept, and it can be turned off in Settings > Mascot.
+The motion sensor is read only while the companion can be seen, to tell which way the Mac is tilted. Nothing from it is kept, and it can be turned off in Settings > Mascot.
 
 ## License
 

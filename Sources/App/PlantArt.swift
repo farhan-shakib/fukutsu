@@ -30,6 +30,12 @@ enum PlantArt {
         case .wisteria: [0xe6dcff, 0xbfa8f4, 0x9a7ee2]
         case .cherry: Array(TreeArt.pinks.dropFirst())
         case .krishnochura: [0xd63a1a, 0xf4512a, 0xff8350]
+        case .ixora: [0xc4261a, 0xee4129, 0xff6a47]
+        case .hibiscus: [0xc3141f, 0xe8262b, 0xff5a4c]
+        case .bougainvillea: [0xbb1b74, 0xe0318c, 0xff70b4]
+        case .prideOfIndia: [0x9a44b4, 0xc06cd2, 0xf6d0f5]
+        case .goldenShower: [0xf5c122, 0xffdf4a, 0xfff3a2]
+        case .kadam: [0xe39a1e, 0xffc540, 0xfff3cf]
         case .glowshroom: [0x8df58a, 0xd6ffc4]
         case .spiderLily: [0xe8304a, 0xff7d80]
         case .flytrap: [0x7db648, 0xe8506a]
@@ -82,6 +88,12 @@ enum PlantArt {
         case .wisteria: wisteria(g)
         case .cherry: TreeArt.grid(part: g)
         case .krishnochura: krishnochura(g)
+        case .ixora: ixora(g)
+        case .hibiscus: hibiscus(g)
+        case .bougainvillea: bougainvillea(g)
+        case .prideOfIndia: prideOfIndia(g)
+        case .goldenShower: goldenShower(g)
+        case .kadam: kadam(g)
         case .glowshroom: glowshroom(g, night)
         case .spiderLily: spiderLily(g)
         case .flytrap: flytrap(g, shut)
@@ -972,5 +984,425 @@ private func queen(_ g: Double, _ night: Bool = false) -> Grid {
         { a.shine(Int(x + i), Int(y + j), c) }
     }
     for (i, p) in tips.enumerated() { if g >= 1, night { bloom(p.0, p.1 - 2, i == 4 ? 1.1 : i < 2 ? 0.95 : 1) } else if i != 4 || g >= 1 { bud(p.0, p.1) } }
+    return a
+}
+
+// MARK: The six from Bengal's gardens
+
+/// Boughs by points measured from the soil. `k` is how big the plant is by now.
+private func boughs(_ a: Grid, _ p: [(Double, Double)], _ w0: Double, _ w1: Double, _ c: [C], _ k: Double) {
+    let m = Double(mid), s = Double(a.soil), n = Double(p.count - 1)
+    for i in 1..<p.count {
+        a.limb((m + p[i - 1].0 * k, s + p[i - 1].1 * k), (m + p[i].0 * k, s + p[i].1 * k), (w0 + (w1 - w0) * Double(i - 1) / n) * k, (w0 + (w1 - w0) * Double(i) / n) * k, c)
+    }
+}
+/// Leaves spread around the end of a twig.
+private func fan(_ a: Grid, _ x: Double, _ y: Double, from: Double, step: Double, _ count: Int, _ len: Double, _ wide: Double, _ spread: Double, _ c: [C], _ seed: Int) {
+    for q in 0..<count { a.petal(x, y, from + Double(q) * step + (noise(q, seed) - 0.5) * spread, len * (0.8 + noise(q, seed, 2) * 0.4), wide, c) }
+}
+/// Small at first, and all of it a little before the last day.
+private func grownSize(_ g: Double) -> Double { 0.34 + 0.66 * ramp(g, 0.12, 0.9) }
+
+private func ixora(_ g: Double) -> Grid {
+    let a = Grid(), m = Double(mid)
+    a.pot(13, 8)
+    if g < 0.1 {
+        bump(a)
+        return a
+    }
+    if g < 0.2 {
+        sapling(a, 0.4 + g * 3, [0x2f6a30, 0x458a3c, 0x72b352])
+        return a
+    }
+    let s = Double(a.soil), k = grownSize(g), bark: [C] = [0x3f2f26, 0x5e483a, 0x7d6350]
+    let far: [C] = [0x1c3d24, 0x25502c, 0x2f6435, 0x1a3520], near: [C] = [0x2a5f30, 0x3b7f3a, 0x62a84c, 0x23502a], tip: [C] = [0x4d9440, 0x7cc058, 0xa9dc78, 0x3f7a35]
+    let red: [C] = [0x8a170f, 0xc4261a, 0xee4129, 0xff6a47, 0xffb08a]
+    for (x0, x1, y1) in [(-3.0, -11.0, 18.0), (-1, -4, 27), (0, 3, 30), (2, 10, 22), (3, 15, 15), (-3, -15, 11)] { boughs(a, [(x0, 0), (x1, y1)], 2.2, 1.2, bark, k) }
+    // pairs of glossy leaves
+    func pairs(_ at: [(Double, Double)], _ key: Int, _ turn: Double, _ len: Double, _ c: [C]) {
+        for (i, q) in at.enumerated() {
+            for d in [-62.0, 62, -112, 112, 0] {
+                a.petal(m + q.0 * k, s + 1 + q.1 * k, d + (noise(i, key) - 0.5) * turn, (d == 0 ? len * 0.8 : len) * (0.5 + 0.5 * k), 1.5, c)
+            }
+        }
+    }
+    pairs([(-14, 7), (-7, 5), (0, 5), (7, 5), (14, 8), (-17, 13), (-10, 13), (-3, 13), (4, 13), (11, 13), (17, 14), (-14, 20), (-7, 20), (0, 21), (7, 20), (13, 20), (-9, 27), (-2, 28), (5, 28), (10, 26), (1, 33)], 3, 50, 5.4, far)
+    pairs([(-16, 10), (-9, 8), (-2, 9), (5, 8), (12, 10), (-12, 16), (-5, 17), (3, 17), (9, 16), (16, 18), (-8, 23), (0, 24), (8, 24), (-4, 30), (4, 31)], 4, 60, 4.8, near)
+    pairs([(-19, 15), (-16, 21), (19, 11), (-6, 12), (6, 12), (13, 15), (0, 19), (-1, 35)], 5, 60, 3.4, tip)
+    // A dome of small stars. Each is a plus, and pluses fit together without gaps.
+    func dome(_ x: Double, _ y: Double, _ r: Double, _ seed: Int) {
+        let R = Int(r * 1.4 + 3), X = m + x * k, Y = s + y * k
+        func inside(_ i: Int, _ j: Int, _ grow: Double) -> Bool { hypot(Double(i) / (r * 1.35 + grow), Double(j) / ((j < 0 ? r * 0.7 : r) + grow)) <= 1 }
+        for j in -R...R { for i in -R...R where inside(i, j, 0.5) { a.dot(X + Double(i), Y + Double(j) - 1, red[0]) } }
+        for u in -R...R {
+            for v in -R...R {
+                let i = 2 * u - v, j = u + 2 * v
+                guard inside(i, j, -0.3) else { continue }
+                let light = Double(j) / r * 0.8 - Double(i) / r * 0.25 + (noise(u + 50, v + 50, seed) - 0.5) * 1.1, t = light > 0.35 ? 3 : light > -0.35 ? 2 : 1
+                for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] { a.dot(X + Double(i + dx), Y + Double(j + dy), dx == 1 || dy == -1 ? red[max(1, t - 1)] : red[t]) }
+                a.dot(X + Double(i), Y + Double(j), t == 1 ? red[0] : red[4])
+            }
+        }
+    }
+    guard g >= 0.65 else { return a }
+    for (i, q) in [(-11.0, 30.0, 4.4), (10, 31, 4.6), (0, 35, 5), (-18, 19.5, 3.8), (18, 22, 4.4), (17, 13.5, 4), (-1, 25, 3.6), (7.5, 9, 4.2), (-11.5, 9.5, 3.8)].enumerated() {
+        if g >= 0.95 { dome(q.0, q.1, q.2, i * 5 + 3) } else if i % 2 == 0 { dome(q.0, q.1, q.2 * 0.5, i * 5 + 3) }
+    }
+    for (x, y) in [(-6.0, 20.0), (9, 21), (-20, 12)] + (g < 0.95 ? [(10, 31), (-18, 19.5), (17, 13.5)] : []) {
+        a.sprite(["r.r", "RrR", ".g."], ["r": red[2], "R": red[1], "g": 0x3b7f3a], m + x * k, s + y * k)
+    }
+    return a
+}
+
+private func hibiscus(_ g: Double) -> Grid {
+    let a = Grid(), m = Double(mid)
+    a.pot(13, 8)
+    if g < 0.1 {
+        bump(a)
+        return a
+    }
+    if g < 0.2 {
+        sapling(a, 0.4 + g * 3, [0x2f6a30, 0x458a3c, 0x72b352])
+        return a
+    }
+    let s = Double(a.soil), k = grownSize(g), bark: [C] = [0x47382c, 0x69543f, 0x8b7358]
+    let far: [C] = [0x1f4527, 0x2a5a2e, 0x376f38, 0x1b3b22], near: [C] = [0x2f6a30, 0x458a3c, 0x72b352, 0x27572a], tip: [C] = [0x559a42, 0x86c25a, 0xb4e085, 0x3f7a35]
+    let red: [C] = [0x7c0a16, 0xc3141f, 0xe8262b, 0xff5a4c], edge: [C] = [0x9a0f1b, 0xd81f28, 0xf43d38, 0xb51421]
+    for (x0, x1, y1) in [(-3.0, -12.0, 22.0), (-2, -6, 34), (0, 1, 42), (1, 8, 34), (3, 14, 24), (-3, -15, 12), (3, 13, 12)] { boughs(a, [(x0, 0), (x1, y1)], 2.4, 1.1, bark, k) }
+    func bunches(_ at: [(Double, Double)], _ seed: Int, _ len: Double, _ c: [C]) {
+        for (i, q) in at.enumerated() {
+            for n in 0..<5 {
+                let d = -140 + Double(n) * 70 + (noise(n, i + seed, 2) - 0.5) * 46
+                a.petal(m + q.0 * k, s + 1 + q.1 * k, d, len * (0.5 + 0.5 * k) * (0.8 + noise(n, i + seed) * 0.4), 1.9, c)
+            }
+        }
+    }
+    bunches([(-13, 9), (-6, 7), (1, 7), (8, 7), (14, 10), (-15, 17), (-8, 16), (0, 16), (7, 16), (14, 18), (-14, 25), (-6, 25), (2, 25), (10, 26), (-9, 33), (-1, 34), (7, 34), (-3, 41), (3, 41)], 0, 6, far)
+    bunches([(-11, 12), (-3, 11), (5, 11), (12, 13), (-12, 21), (-4, 20), (4, 21), (12, 22), (-9, 29), (0, 30), (8, 30), (-4, 37), (4, 38), (0, 43)], 40, 5, near)
+    bunches([(-17, 13), (17, 15), (-16, 29), (0, 46), (11, 37), (-1, 24)], 80, 3.6, tip)
+    guard g >= 0.65 else { return a }
+    // Five wide petals, a dark throat, and the long stamen with yellow dust.
+    func flower(_ x: Double, _ y: Double, _ turn: Double, _ size: Double, _ stamen: Double, _ squash: Double) {
+        let X = m + x * k, Y = s + y * k, d = stamen * .pi / 180, long = size > 4 ? 5 : 3
+        for q in 0..<5 { a.petal(X, Y - 1, turn + Double(q) * 72, size + 0.6, size * 0.5 + 0.3, [red[0], red[0], red[0], red[0]], squash) }
+        for q in 0..<5 { a.petal(X, Y, turn + Double(q) * 72, size, size * 0.52, edge, squash) }
+        for q in 0..<5 {
+            // a dark line between two petals, and light on each
+            let gap = (turn + 36 + Double(q) * 72) * .pi / 180, e = (turn + Double(q) * 72) * .pi / 180
+            for n in 1...Int(size) { a.dot(X + sin(gap) * Double(n), Y + cos(gap) * Double(n) * squash, n > 3 ? red[0] : 0x9a0f1b) }
+            for n in [0.55, 0.75] { a.dot(X + sin(e) * size * n, Y + cos(e) * size * n * squash, red[3]) }
+        }
+        for (i, j) in [(0.0, 0.0), (1, 0), (-1, 0), (0, 1), (0, -1)] { a.dot(X + i, Y + j, red[0]) }
+        for i in 1...long { a.dot(X + sin(d) * Double(i), Y + cos(d) * Double(i), i < 3 ? 0xff9a8a : 0xffd34d) }
+        guard long == 5 else { return }
+        a.dot(X + sin(d) * 5 + 1, Y + cos(d) * 5, 0xfff0a0)
+        a.dot(X + sin(d) * 4, Y + cos(d) * 4 + 1, 0xfff0a0)
+    }
+    let flowers = [
+        (-15.0, 34.0, 10.0, 5.4, 55.0, 1.0), (-4, 42, 30, 5, -40, 1), (12, 39, 0, 5.4, 60, 0.85), (17, 28, 20, 5.2, 70, 1), (2, 30, 5, 5.8, 35, 1), (-15, 19, 25, 5.8, -50, 1),
+        (10, 15, 15, 5.4, 50, 1), (-3, 12, 40, 5, -30, 0.9),
+    ]
+    let opening = g < 0.95, waiting = flowers.enumerated().filter { $0.offset % 3 != 1 }.map { ($0.element.0, $0.element.1, $0.element.2 - 20) }
+    for (x, y, d) in [(-17.0, 26.0, -40.0), (5, 46, 25), (17, 19, 50), (-5, 47, -30)] + (opening ? waiting : []) {
+        a.line((m + x * k * 0.75, s + y * k - 4), (m + x * k, s + y * k), 0x458a3c)
+        a.petal(m + x * k, s + y * k, d, 4.4, 1.1, [0x3b7f3a, 0xc3141f, 0xff5a4c, 0xa31020])
+    }
+    for (i, f) in flowers.enumerated() where !opening || i % 3 == 1 { flower(f.0, f.1, f.2, opening ? 3.6 : f.3, f.4, f.5) }
+    return a
+}
+
+private func bougainvillea(_ g: Double) -> Grid {
+    let a = Grid(), m = Double(mid), full = g >= 0.95
+    (a.soil, a.half) = (5, 26)
+    let stone: [C] = [0x8f8272, 0xb3a593, 0xcfc3b1, 0xe2d9ca], teal: [C] = [0x2f5f5b, 0x4c8982, 0x6fada3, 0x93c9bd, 0xb4ddd1], rust: C = 0x8c5b40
+    let bark: [C] = [0x4a3529, 0x6d5140, 0x8f6f59], green: [[C]] = [[0x24482a, 0x335f34, 0x447a3f], [0x2f6a30, 0x4b9040, 0x79b957]]
+    let pink: [[C]] = [[0x5e0b3a, 0x7d1050, 0x9c1763], [0x8e125a, 0xbb1b74, 0xdb3490], [0xb3176c, 0xe0318c, 0xff70b4]]
+    // the doorstep and the frame
+    for x in -21...17 {
+        a.set(mid + x, 0, stone[0])
+        a.set(mid + x, 1, noise(x, 1) < 0.25 ? stone[1] : stone[2])
+        a.set(mid + x, 2, stone[3])
+    }
+    for side in [-19, 11] {
+        for y in 3...44 {
+            for i in 0...4 {
+                let v = noise(side + i, y, 5)
+                a.set(mid + side + i, y, (y - 3) % 8 == 7 || i == 4 ? stone[0] : i == 0 ? stone[3] : v < 0.14 ? stone[1] : v > 0.9 ? stone[3] : stone[2])
+            }
+        }
+    }
+    for y in 43...48 { for x in -20...16 { a.set(mid + x, y, y == 43 ? stone[0] : y == 48 ? stone[3] : noise(x, y, 6) < 0.15 ? stone[1] : stone[2]) } }
+    // Two wings, each with an upper and a lower panel. The paint has come off in places.
+    for y in 3...42 {
+        for x in -14...10 {
+            let wing = x < -2 ? x + 14 : x + 2
+            var c = x == -2 ? teal[0] : x == -1 ? teal[4] : noise(x, y / 5, 8) < 0.22 ? teal[3] : teal[2]
+            for (low, high) in [(6, 17), (22, 40)] where low...high ~= y && 2...10 ~= wing && x != -2 && x != -1 {
+                c = y == high || wing == 2 ? teal[0] : y == low || wing == 10 ? teal[4] : y == high - 1 || wing == 3 ? teal[1] : noise(x, y / 4, 9) < 0.3 ? teal[3] : teal[2]
+            }
+            if y == 3 || y == 20 || x == -14 || x == 10 { c = teal[1] }
+            if noise((x + 40) / 2, y / 3, 10) > (y < 12 ? 0.83 : 0.9), noise(x, y, 11) > (y < 12 ? 0.35 : 0.62) { c = rust }
+            a.set(mid + x, y, c)
+        }
+    }
+    for y in 14...28 where noise(1, y, 12) < 0.55 { a.set(mid - 2, y, rust) }
+    for x in 2...6 { a.set(mid + x, 19, 0x3a2a22) }
+    for (x, y) in [(-4, 24), (-4, 25), (0, 24), (0, 23)] { a.set(mid + x, y, 0x4a3a30) }
+
+    // It climbs up the right side, and then over the door to the left. `way` is how far along that is.
+    let climbed = ramp(g, 0.04, 0.62), stem: [(Double, Double)] = [(20, 5), (19, 13), (21, 22), (19, 32), (20, 42), (14, 49), (4, 49), (-6, 49), (-17, 47)]
+    func way(_ x: Double, _ y: Double) -> Double { x > 14 ? min(48, y) / 96 : 0.5 + (16 - x) / 76 }
+    for i in 1..<stem.count {
+        let (p, q) = (stem[i - 1], stem[i]), from = way(p.0, p.1), to = way(q.0, q.1)
+        guard climbed > from else { break }
+        let t = min(1, (climbed - from) / max(0.01, to - from)), w = i > 5 ? 1.5 : 2.6
+        a.limb((m + p.0, p.1), (m + p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t), w, w * 0.8, bark)
+    }
+    func there(_ x: Double, _ y: Double) -> Bool { g > 0.08 && way(x, y) <= climbed + 0.02 }
+    func tuft(_ x: Double, _ y: Double, _ r: Double, _ tone: Int, _ seed: Int) {
+        guard there(x, y) else { return }
+        for j in Int(-r - 1)...Int(r + 1) {
+            for i in Int(-r - 2)...Int(r + 2) {
+                guard hypot(Double(i) / (r * 1.25), Double(j) / r) <= 1 + (noise((i + 90) / 2, (j + 90) / 2, seed) - 0.5) * 0.8, noise(i, j, seed + 2) < 0.88 else { continue }
+                let v = Double(j) / r * 0.6 + noise(i / 2, j / 2, seed + 1) - 0.5
+                a.dot(m + x + Double(i), y + Double(j), green[tone][v > 0.3 ? 2 : v > -0.3 ? 1 : 0])
+            }
+        }
+    }
+    // A crowd of papery flowers. Until they open it is leaves, and then a few of each.
+    func cloud(_ x: Double, _ y: Double, _ rx0: Double, _ ry0: Double, _ tone: Int, _ seed: Int) {
+        guard there(x, y) else { return }
+        let size = full ? 1 : 0.62 + 0.2 * ramp(g, 0.3, 0.9), rx = rx0 * size, ry = ry0 * size, open = full ? 1 : g >= 0.65 ? 0.35 + (g - 0.65) * 0.6 : 0
+        for j in Int(-ry - 1)...Int(ry + 1) {
+            for i in Int(-rx - 1)...Int(rx + 1) {
+                let e = 1 + (noise((i + 90) / 2, (j + 90) / 2, seed) - 0.5) * 0.65, d = hypot(Double(i) / rx, Double(j) / ry)
+                guard d <= e else { continue }
+                let v = Double(j) / ry * 0.55 - Double(i) / rx * 0.15 + (noise((i + 90) / 2, (j + 91) / 2, seed + 5) - 0.5) * 1.5 + (noise(i, j, seed + 6) - 0.5) * 0.4
+                let shade = v > 0.38 ? 2 : v > -0.28 ? 1 : 0, leaf = noise((i + 92) / 2, (j + 91) / 2, seed + 4)
+                if full ? leaf > 0.93 && d > 0.35 : noise((i + 93) / 2, (j + 92) / 2, seed + 7) >= open {
+                    a.dot(m + x + Double(i), y + Double(j), green[min(tone, 1)][full ? 1 : shade])
+                } else {
+                    a.dot(m + x + Double(i), y + Double(j), pink[tone][shade])
+                }
+            }
+        }
+        guard full else { return }
+        for q in 0..<Int(rx) where noise(q, seed, 10) > 0.72 { a.dot(m + x + (noise(q, seed, 8) - 0.5) * rx * 1.8, y + (noise(q, seed, 9) - 0.5) * ry * 1.7, 0xfff3d6) }
+    }
+    // hanging sprays that thin out
+    func hang(_ x: Double, _ y: Double, _ long: Int, _ seed: Int) {
+        guard there(x, y), g >= 0.65 else { return }
+        let len = full ? long : long / 2
+        for i in 0...len {
+            let t = Double(i) / Double(max(1, len)), w = (full ? 2.4 : 1.6) * (1 - t * 0.75), cx = m + x + sin(Double(i) * 0.5 + x) * 0.8
+            for j in Int(-w - 1)...Int(w + 1) where abs(Double(j)) <= w + (noise(j + 60, i, seed) - 0.6) {
+                let n = noise((j + 60) / 2, i / 2, seed + 1)
+                a.dot(cx + Double(j), y - Double(i), n > (full ? 0.86 : 0.5) ? green[1][1] : pink[1][n > 0.55 ? 2 : n > 0.22 ? 1 : 0])
+            }
+        }
+    }
+    for (i, q) in [(-17.0, 50.0, 7.0, 4.5), (-6, 53, 8, 5), (6, 54, 8, 5), (17, 52, 7, 6), (22, 42, 5, 6), (22, 30, 4.5, 6), (22, 18, 4.5, 5)].enumerated() { cloud(q.0, q.1, q.2, q.3, 0, i * 9 + 5) }
+    for (i, q) in [(-20.0, 47.0, 3.0), (-9, 47, 3), (3, 48, 3), (12, 46, 3.4), (17, 38, 3), (18, 26, 2.8), (18, 14, 2.8), (24, 36, 2.6), (25, 23, 2.6)].enumerated() { tuft(q.0, q.1, q.2, 0, i * 7 + 40) }
+    for (i, q) in [(-21.0, 46.0, 9), (-15, 46, 13), (-9, 46, 7), (-4, 46, 5), (2, 46, 9), (8, 46, 12), (13, 45, 16)].enumerated() { hang(q.0, q.1, q.2, i * 11 + 70) }
+    for (i, q) in [(-18.0, 49.0, 6.0, 4.0), (-10, 51, 7, 4.6), (-1, 52, 7, 4.6), (8, 52, 7, 5), (16, 49, 7, 5.6), (20, 40, 5.4, 5.4), (18.5, 31, 4.6, 5), (22, 23, 4.6, 5), (20, 14.5, 4.4, 4.2)].enumerated() {
+        cloud(q.0, q.1, q.2, q.3, 1, i * 9 + 121)
+    }
+    for (i, q) in [(-13.0, 47.0, 1.8), (-4, 48.5, 1.8), (12, 45, 2), (24, 45, 1.8), (16, 35.5, 1.8), (25.5, 28, 1.6), (17, 19, 1.8), (24, 12, 1.6)].enumerated() { tuft(q.0, q.1, q.2, 1, i * 7 + 160) }
+    for (i, q) in [(-20.0, 51.0, 3.6, 2.4), (-13, 54, 4.4, 2.6), (-3, 56, 5, 2.6), (6, 56.5, 4.6, 2.4), (14, 54, 5, 3), (22, 47, 3.6, 3), (18, 42, 3, 2.6), (23, 34, 3, 2.8), (18, 26, 2.6, 2.4), (24, 18, 2.6, 2.6)].enumerated() {
+        cloud(q.0, q.1, q.2, q.3, 2, i * 9 + 201)
+    }
+    // the pot
+    for y in 0...5 {
+        let w = y >= 4 ? 6 : 4 + y / 2
+        for x in -w...w { a.set(mid + 20 + x, y, x == w || y == 3 ? 0x7d1226 : x < -w + 2 ? 0xdd4a62 : 0xc41e3a) }
+    }
+    for x in -4...4 { a.set(mid + 20 + x, 6, 0x4a3328) }
+    if g < 0.08 { for (x, y) in [(0, 7), (0, 8), (-1, 9), (1, 9)] { a.set(mid + 20 + x, y, green[1][y > 8 ? 2 : 1]) } } else { a.limb((m + 20, 6), (m + 19, 6 + 6 * min(1, climbed * 5)), 2.6, 2.2, bark) }
+    if g >= 1 { for (x, y) in [(-16, 3), (-11, 3), (-10, 3), (-5, 3), (1, 3), (2, 3), (7, 3), (-13, 0), (4, 0), (12, 3)] { a.set(mid + x, y, pink[2][(x + 40) % 2 + 1]) } }
+    return a
+}
+
+/// Jarul: upright sprays of crinkled purple flowers above the leaves.
+private func prideOfIndia(_ g: Double) -> Grid {
+    let a = Grid(), m = Double(mid)
+    a.pot(12, 8)
+    if g < 0.1 {
+        bump(a)
+        return a
+    }
+    let s = Double(a.soil), leaf: [[C]] = [[0x1f4628, 0x2a5a2f, 0x376e38], [0x2f6a30, 0x468d3d, 0x6fb352], [0x3f8038, 0x62a84a, 0x9bd06c]]
+    if g < 0.2 {
+        sapling(a, 0.5 + g * 3, leaf[1])
+        return a
+    }
+    let k = grownSize(g), full = g >= 0.95, bark: [C] = [0x57473c, 0x85705f, 0xb09a85], dim: [C] = [0x3b3029, 0x55463b, 0x6d5b4d]
+    let purple: [[C]] = [[0x4a1c60, 0x662a80, 0x84409c, 0x9a57b0], [0x6f2a8a, 0x9a44b4, 0xc06cd2, 0xdc97e4], [0x8a37a4, 0xb95ccc, 0xdf97e6, 0xf6d0f5]]
+    func leaves(_ x: Double, _ y: Double, _ tone: Int, _ seed: Int, _ len: Double) {
+        fan(a, m + x * k, s + y * k, from: -150, step: 50, 7, len * (0.45 + 0.55 * k), 1.7, 30, [leaf[tone][0], leaf[tone][1], leaf[tone][2], leaf[tone][0]], seed)
+    }
+    // A cone that stands up, wide below and thin above, with a bud at the tip.
+    func spray(_ x: Double, _ y: Double, _ high0: Double, _ wide0: Double, _ lean: Double, _ tone: Int, _ seed: Int) {
+        let high = full ? high0 : high0 * 0.5, wide = full ? wide0 : wide0 * 0.55, X = m + x * k, Y = s + y * k
+        for j in 0...Int(high) {
+            let t = Double(j) / high, w = wide * (t < 0.18 ? 0.72 + t * 1.5 : 1 - pow((t - 0.18) / 0.82, 1.25) * 0.86), cx = X + lean * t * t
+            for i in Int(-w - 1)...Int(w + 1) where abs(Double(i)) <= w + (noise((i + 60) / 2, j / 2, seed) - 0.55) * 1.5 {
+                let v = -Double(i) / max(1, w) * 0.35 + t * 0.7 - 0.35 + (noise((i + 60) / 2, (j + seed) / 2, seed + 1) - 0.5) * 1.3 + (noise(i, j, seed + 2) - 0.5) * 0.4
+                a.dot(cx + Double(i), Y + Double(j), purple[tone][v > 0.42 ? 3 : v > 0.02 ? 2 : v > -0.45 ? 1 : 0])
+            }
+        }
+        if full { for q in 0..<3 { a.dot(X + (noise(q, seed, 7) - 0.5) * wide * 1.3, Y + high * (0.12 + noise(q, seed, 8) * 0.45), 0xffe08a) } }
+        let tip = Double(Int(high)), at = tip / high
+        a.dot(X + lean * at * at, Y + tip + 1, purple[tone][2])
+        a.dot(X + lean * at * at, Y + tip + 2, 0x8fbf6a)
+    }
+    boughs(a, [(0, 16), (-6, 25), (-9, 33)], 2.4, 1, dim, k)
+    boughs(a, [(1, 17), (6, 26), (8, 35)], 2.4, 1, dim, k)
+    for (i, q) in [(-19.0, 22.0), (-11, 26), (-3, 29), (5, 29), (13, 26), (20, 22), (-15, 33), (-6, 37), (3, 38), (11, 34), (17, 31)].enumerated() { leaves(q.0, q.1, 0, i + 5, 6.6) }
+    if full {
+        for (i, q) in [(-13.0, 33.0, 9.0, 3.4, -2.0), (-4, 39, 9, 3.2, -1), (6, 39, 9, 3.2, 1), (14, 33, 9, 3.4, 2), (-22, 25, 8, 3, -2.5), (23, 24, 8, 3, 2.5)].enumerated() { spray(q.0, q.1, q.2, q.3, q.4, 0, i * 7 + 11) }
+    }
+    for x in [-4.0, 5] { a.limb((m + x * k, s), (m, s + 5 * k), 2.2 * k, 2.4 * k, bark) }
+    boughs(a, [(0, 0), (-1, 7), (0.5, 14), (-1, 22), (0, 32)], 4.8, 1.4, bark, k)
+    boughs(a, [(0, 12), (-7, 17), (-14, 20), (-20, 24)], 2.8, 1, bark, k)
+    boughs(a, [(0, 13), (7, 18), (14, 20), (20, 23)], 2.8, 1, bark, k)
+    boughs(a, [(-1, 21), (-6, 27), (-10, 32)], 2, 1, bark, k)
+    boughs(a, [(0, 20), (6, 26), (11, 31)], 2, 1, bark, k)
+    for (i, q) in [(-21.0, 21.0), (-13, 20), (-6, 25), (2, 26), (9, 22), (16, 20), (22, 20), (-17, 28), (-9, 31), (0, 34), (9, 31), (17, 28)].enumerated() { leaves(q.0, q.1, i % 3 == 0 ? 2 : 1, i + 35, 6) }
+    if g >= 0.65 {
+        for (i, q) in [
+            (-19.0, 29.0, 10.0, 3.6, -2.0), (-9.5, 34, 11, 3.8, -1.4), (0, 37, 11.5, 4, 0), (9.5, 34, 11, 3.8, 1.4), (18.5, 29, 10, 3.6, 2), (-24, 20, 8.5, 3.1, -2.2),
+            (24.5, 19, 8.5, 3.1, 2.2), (-13, 23, 9, 3.4, -1), (13.5, 22.5, 9, 3.4, 1), (-4.5, 27, 9.5, 3.4, -0.6), (5, 26, 9.5, 3.4, 0.8),
+        ].enumerated() { spray(q.0, q.1, q.2, q.3, q.4, i % 3 == 1 ? 1 : 2, i * 7 + 101) }
+    }
+    for (x, y, d) in [(-9.0, 21.0, 200.0), (4, 23, 160), (18, 18, 150), (-19, 18, 210), (9, 19, 190)] {
+        a.petal(m + x * k, s + y * k, d, 5 * (0.45 + 0.55 * k), 1.6, [leaf[2][1], leaf[2][1], leaf[2][2], leaf[2][0]])
+    }
+    if g >= 1 {
+        for (n, x) in [-20, -15, 14, 19, 24].enumerated() {
+            a.set(mid + x, 0, purple[2][n % 2 + 1])
+            a.set(mid + x + 1, 0, purple[2][2])
+        }
+    }
+    return a
+}
+
+/// Shonalu: long chains of yellow flowers that hang from every branch.
+private func goldenShower(_ g: Double) -> Grid {
+    let a = Grid(), m = Double(mid)
+    a.pot(12, 8)
+    if g < 0.1 {
+        bump(a)
+        return a
+    }
+    let s = Double(a.soil), leaf: [[C]] = [[0x2c5a2c, 0x3c7434, 0x52903e], [0x3f8036, 0x5fa446, 0x92cc62]]
+    if g < 0.2 {
+        sapling(a, 0.5 + g * 3, leaf[1])
+        return a
+    }
+    let k = grownSize(g), full = g >= 0.95, bark: [C] = [0x4b3b30, 0x75604f, 0x9c846e], dim: [C] = [0x342921, 0x4d3e33, 0x655245]
+    let gold: [[C]] = [[0x8a5c06, 0xb07c0e, 0xcf9a1c, 0xe3b63a], [0xb27a08, 0xe0a714, 0xf8cb2a, 0xffe05c], [0xc88f0c, 0xf5c122, 0xffdf4a, 0xfff3a2]]
+    func leaves(_ at: [(Double, Double)], _ tone: Int, _ seed: Int, _ len: Double) {
+        for (i, q) in at.enumerated() {
+            fan(a, m + q.0 * k, s + q.1 * k, from: -125, step: 50, 6, len * (0.45 + 0.55 * k), 1.8, 30, [leaf[tone][0], leaf[tone][1], leaf[tone][2], leaf[tone][0]], i + seed)
+        }
+    }
+    // Loose, with gaps to see through, and round green buds at the end.
+    func chain(_ x: Double, _ y: Double, _ long: Double, _ tone: Int, _ seed: Int) {
+        let len = full ? long : long * 0.42, X = m + x * k, Y = s + y * k
+        func sway(_ i: Int) -> Double { sin(Double(i) * 0.38 + x) * 0.6 }
+        for i in 0...Int(len) {
+            let t = Double(i) / len, w = (full ? 2.2 : 1.5) * min(1, 0.6 + t * 3) * (1 - pow(t, 2.2) * 0.8)
+            for j in -3...3 where abs(Double(j)) <= w + (noise(j + 40, i, seed) - 0.55) * 1.3 {
+                let v = -Double(j) / 3 * 0.45 - t * 0.35 + 0.2 + (noise((j + 41) / 2, (i + seed) / 2, seed + 1) - 0.5) * 1.5
+                a.dot(X + sway(i) + Double(j), Y - Double(i), gold[tone][v > 0.45 ? 3 : v > -0.05 ? 2 : v > -0.5 ? 1 : 0])
+            }
+        }
+        for n in 1...(full ? 2 : 3) { a.dot(X + sway(Int(len) + n), Y - len - Double(n), n == 1 ? 0xa9c04a : 0x8fae3e) }
+    }
+    boughs(a, [(0, 18), (-7, 28), (-12, 37)], 2.4, 1, dim, k)
+    boughs(a, [(1, 19), (8, 29), (12, 38)], 2.4, 1, dim, k)
+    leaves([(-20, 32), (-13, 38), (-5, 42), (4, 43), (12, 40), (19, 34), (-9, 32), (8, 33)], 0, 5, 6)
+    if full {
+        for (i, q) in [(-22.0, 31.0, 12.0), (-17, 35, 15), (-12, 38, 17), (-7, 40, 14), (-2, 41, 16), (3, 41, 14), (8, 40, 17), (13, 37, 15), (18, 34, 15), (22, 31, 12)].enumerated() { chain(q.0, q.1, q.2, 0, i * 7 + 11) }
+    }
+    for x in [-4.0, 5] { a.limb((m + x * k, s), (m, s + 5 * k), 2.2 * k, 2.4 * k, bark) }
+    boughs(a, [(0, 0), (1, 8), (-0.5, 16), (0.5, 25), (-0.5, 36), (0, 42)], 5, 1.3, bark, k)
+    boughs(a, [(0, 15), (-8, 23), (-16, 28), (-24, 30)], 2.9, 1, bark, k)
+    boughs(a, [(0, 17), (8, 24), (17, 29), (24, 29)], 2.9, 1, bark, k)
+    boughs(a, [(0, 25), (-7, 33), (-14, 38)], 2.1, 1, bark, k)
+    boughs(a, [(0, 27), (7, 35), (14, 39)], 2.1, 1, bark, k)
+    leaves([(-22, 32), (-15, 37), (-7, 43), (1, 46), (9, 43), (16, 37), (22, 31)], 1, 35, 5.4)
+    if !full { leaves([(-17, 31), (-10, 36), (-3, 39), (5, 39), (12, 36), (18, 31)], 1, 55, 5.4) }
+    if g >= 0.65 {
+        for (i, q) in [
+            (-24.0, 29.0, 13.0), (-20, 33, 19), (-15.5, 37, 14), (-11.5, 40, 20), (-7, 43, 13), (-3, 44, 17), (1.5, 45.5, 12), (6, 44, 18), (10.5, 41.5, 13), (15, 38, 20), (19, 34, 14),
+            (23.5, 30, 17), (26, 26, 8), (-26.5, 26, 7),
+        ].enumerated() { chain(q.0, q.1 - (full ? 0 : 6), q.2, i % 2 == 0 ? 1 : 2, i * 7 + 101) }
+    }
+    // a few leaves over the tops of the chains
+    leaves([(-21, 33.5), (-9.5, 43), (3.5, 47), (13, 41.5), (22, 32.5)], 1, 75, 4)
+    if g >= 1 {
+        for (n, x) in [-24, -19, -16, 15, 20, 25].enumerated() {
+            a.set(mid + x, 0, gold[2][n % 2 + 1])
+            a.set(mid + x + 1, 0, gold[2][1])
+        }
+    }
+    return a
+}
+
+/// Kodom: golden balls full of pale pins, each in its own whorl of broad leaves.
+private func kadam(_ g: Double) -> Grid {
+    let a = Grid(), m = Double(mid)
+    a.pot(12, 8)
+    if g < 0.1 {
+        bump(a)
+        return a
+    }
+    let s = Double(a.soil), far: [C] = [0x1d4526, 0x27592d, 0x336d36], middle: [C] = [0x2b6a2f, 0x3f8b3b, 0x5ca848], near: [C] = [0x2f6f30, 0x4f9c40, 0x86c65c]
+    if g < 0.2 {
+        sapling(a, 0.5 + g * 3, near)
+        return a
+    }
+    let k = grownSize(g), full = g >= 0.95, bark: [C] = [0x3d2c22, 0x5f4736, 0x84674f], dim: [C] = [0x2d221b, 0x453429, 0x594537]
+    func whorl(_ x: Double, _ y: Double, _ len0: Double, _ c: [C], _ seed: Int) {
+        for q in [3, 2, 4, 1, 5, 0] {
+            let d = Double(q) * 60 + 30 + (noise(q, seed) - 0.5) * 30, r = d * .pi / 180, len = len0 * (0.45 + 0.55 * k) * (0.88 + noise(q, seed, 2) * 0.26), X = m + x * k, Y = s + y * k
+            // a dark edge and a light rib
+            a.petal(X, Y, d, len, 2.7 * (0.5 + 0.5 * k), [c[1], c[1], c[1], c[0]], 0.95)
+            for n in stride(from: 3, to: Int(len), by: 1) { a.dot(X + sin(r) * Double(n), Y + cos(r) * Double(n) * 0.95, c[2]) }
+        }
+    }
+    func ball(_ x: Double, _ y: Double, _ r: Double, _ tone: Int) {
+        let gold: [C] = [[0x7f4d12, 0xa8701f, 0xc99136, 0xdcb468], [0xb5690c, 0xe39a1e, 0xffc540, 0xfff3cf], [0x5f8a2c, 0x8fb23c, 0xc3c94e, 0xe9e59a]][tone]
+        let X = (m + x * k).rounded(), Y = (s + y * k).rounded(), R = Int(r + 2)
+        for j in -R...R {
+            for i in -R...R {
+                let d = hypot(Double(i), Double(j)), v = Double(j) * 0.7 - Double(i) * 0.5
+                if d <= r {
+                    let pin = (i + 40) % 2 == 0 && (j + 40) % 2 == 0
+                    a.dot(X + Double(i), Y + Double(j), pin ? (v > -r * 0.3 ? gold[3] : gold[2]) : v > r * 0.1 ? gold[2] : v > -r * 0.55 ? gold[1] : gold[0])
+                } else if d <= r + 1.3 {
+                    a.dot(X + Double(i), Y + Double(j), (i + j + 40) % 2 == 0 ? (v > -r * 0.7 ? gold[3] : gold[2]) : gold[v > 0 ? 1 : 0])
+                }
+            }
+        }
+    }
+    boughs(a, [(0, 18), (-5, 28), (-9, 36)], 2.4, 1, dim, k)
+    boughs(a, [(1, 20), (7, 30), (8, 38)], 2.4, 1, dim, k)
+    for (i, q) in [(-17.0, 26.0), (-7, 23), (-14, 38), (-3, 33), (7, 24), (17, 28), (5, 36), (13, 41), (-2, 43)].enumerated() { whorl(q.0, q.1, 7, far, i + 3) }
+    if full { for (x, y) in [(-15.0, 27.0), (11, 28), (-5, 38)] { ball(x, y, 1.8, 0) } }
+    for x in [-5.0, 5] { a.limb((m + x * k, s), (m, s + 5 * k), 2.4 * k, 2.6 * k, bark) }
+    boughs(a, [(0, 0), (0.5, 8), (-0.5, 16), (1, 24), (0, 33), (1, 40)], 5, 1.3, bark, k)
+    boughs(a, [(0, 11), (-7, 15), (-14, 17), (-21, 21)], 2.8, 1, bark, k)
+    boughs(a, [(0, 13), (8, 17), (15, 18), (21, 22)], 2.8, 1, bark, k)
+    boughs(a, [(0.5, 20), (-7, 25), (-13, 31)], 2.2, 1, bark, k)
+    boughs(a, [(0.5, 23), (8, 28), (14, 34)], 2.2, 1, bark, k)
+    let ends = [(-21.0, 21.0), (-12, 15.5), (21, 22), (13, 15.5), (-19, 32), (19, 33), (-5, 24.5), (5.5, 20.5), (-11, 40), (10.5, 41), (6, 31), (-4, 33), (0, 42)]
+    for (i, q) in ends.enumerated() { whorl(q.0, q.1, 8.2, i % 3 == 0 ? middle : near, i + 33) }
+    if g >= 0.65 {
+        for (i, q) in ends.enumerated() where i != 11 {
+            if full { ball(q.0, q.1 + 1, i % 4 == 3 ? 2 : 2.5, 1) } else { ball(q.0, q.1 + 1, 0.9, 2) }
+        }
+    }
     return a
 }

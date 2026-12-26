@@ -42,6 +42,8 @@ let looks:[Look]=[
  .init(c:["M":0xd1d1d1,"D":0xd1d1d1,"L":0xe6e6e6,"F":0xb4b4b4,"G":0x7e7e7e,"H":0xb4b4b4,"P":0xd1d1d1,"Q":0x8d8d8d,"T":0x7f766b,"U":0xd1d1d1],head:(18,0,7,9)),
  .init(c:["M":0x848484,"D":0xa0a0a0,"L":0xc0c0c0,"F":0xa8a9a9,"G":0x666666,"H":0xa0a0a0,"P":0xd6d6d6,"Q":0x848484,"T":0x848484,"U":0xa8a9a9],head:(20,3,6,7)),
  .init(c:["M":0xe4ddd1,"D":0xc9c0b2,"L":0xede7dc,"F":0xe4ddd1,"G":0x958c80,"H":0xd9d1c4,"P":0xe9e2d5,"Q":0xb0a698,"T":0xc6bdaf,"U":0xd9d1c4],head:(20,3,6,7)),
+ .init(c:["M":0xec8f2e,"D":0xd97c22,"L":0xf6e3c6,"F":0xec8f2e,"G":0x99541a,"H":0xd97c22,"P":0xfdf3e2,"Q":0xc4691a,"T":0xc4691a,"U":0x2c221d],head:(20,3,6,7)),
+ .init(c:["M":0xe0b26e,"D":0xcf9d58,"L":0xf5e2bd,"F":0xe0b26e,"G":0x966a34,"H":0xd6a660,"P":0xf8ead0,"Q":0xf5e2bd,"T":0xb98846,"U":0x5f3d22],head:(20,3,6,7)),
 ]
 func pix(_ cat:Int)->NSBitmapImageRep { NSBitmapImageRep(data:try! Data(contentsOf:URL(fileURLWithPath:root+"\(cat)/Idle.png")))! }
 let ox=5
@@ -53,6 +55,9 @@ func frame(_ cat:Int,sway:Double,pose:Int,tail:Double)->[UInt32?] {
   if cat==5, "MD".contains(ch), [4,5,6,7,11,12].contains(y), x<6+(y%2) { return 0xc3bab2 }
   if cat==6, "MD".contains(ch), y>2, y%3==0 || (y%3==1 && x%3==0) { return 0x4f4f4f }
   if cat==6, "FT".contains(ch), y%3==1 { return 0x4f4f4f }
+  if cat==8, "MD".contains(ch), y>2, y%3==0 || (y%3==1 && x%3==0) { return 0x2c221d }
+  if cat==8, "FT".contains(ch), y%3==1 { return 0x2c221d }
+  if cat==9, "MD".contains(ch), y>4, (x+y*2)%5==0 { return 0xc08a48 }
   if cat==7, "M".contains(ch), 2...6 ~= y, x<6 { return 0x87838a }
   if cat==7, "M".contains(ch), 7...14 ~= y, x<5 { return x<4 ? 0xdd9440 : 0xc27c30 }
   return l.c[ch]! }
@@ -71,7 +76,7 @@ func frame(_ cat:Int,sway:Double,pose:Int,tail:Double)->[UInt32?] {
  return px }
 
 let c = CGContext(data: nil, width: N * 14, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-for cat in 1...7 {
+for cat in 1...9 {
  c.clear(CGRect(x: 0, y: 0, width: N * 14, height: H))
  for n in 0..<14 { let sway = Double(n / 2 - 3), px = frame(cat, sway: sway, pose: n % 2, tail: 0.15 - sway * 0.25)
   for y in 0..<H { for x in 0..<N { if let v = px[y * N + x] {

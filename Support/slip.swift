@@ -24,7 +24,7 @@ func load(_ path: String, _ frame: Int) -> Pixels {
     return ys.map { y in xs.map { all[y][$0] } }
 }
 
-for cat in 1...7 {
+for cat in 1...9 {
     let folder = "Support/Cat/\(cat)/"
     // Without the lowest rows, his legs, he lies on the floor.
     let frames: [Pixels] = [load(folder + "Run.png", 4).dropLast(3), load(folder + "Run.png", 3).dropLast(2)]

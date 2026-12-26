@@ -153,7 +153,7 @@ struct AppSettings: Codable, Equatable {
     /// The cat at the bottom of the screen. false turns it off.
     var showCat: Bool?
     var catIsOn: Bool { showCat != false }
-    /// Which cat it is, 1 to 7. nil is the first, ginger one.
+    /// Which one it is: 1 to 7 are cats, 8 is the tiger cub and 9 the lion cub. nil is the first, ginger cat.
     var cat: Int?
     /// The cat doesn't slide when the Mac is tilted, and the sensor for that stays off.
     var noSlide: Bool?

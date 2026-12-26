@@ -2,7 +2,8 @@ import Foundation
 
 /// The plants that can stand at the bottom of the screen, small to big. Their names are stored in the data file.
 enum Plant: String, CaseIterable {
-    case mushroom, rainLily, catGrass, crocus, hyacinth, paperwhite, marigold, sunflower, chrysanthemum, wisteria, cherry, krishnochura
+    case mushroom, rainLily, catGrass, crocus, hyacinth, paperwhite, ixora, marigold, sunflower, hibiscus, chrysanthemum, wisteria
+    case bougainvillea, prideOfIndia, cherry, goldenShower, kadam, krishnochura
     case glowshroom, spiderLily, flytrap, waterLily, queen
 
     /// The ones with a trick once they are fully grown.
@@ -23,6 +24,12 @@ enum Plant: String, CaseIterable {
         case .wisteria: "Wisteria"
         case .cherry: "Cherry tree"
         case .krishnochura: "Royal poinciana"
+        case .ixora: "Ixora"
+        case .hibiscus: "Hibiscus"
+        case .bougainvillea: "Bougainvillea"
+        case .prideOfIndia: "Pride of India"
+        case .goldenShower: "Golden shower tree"
+        case .kadam: "Kadam tree"
         case .glowshroom: "Glowing mushroom"
         case .spiderLily: "Red spider lily"
         case .flytrap: "Venus flytrap"
@@ -46,6 +53,12 @@ enum Plant: String, CaseIterable {
         case .wisteria: 105
         case .cherry: 120
         case .krishnochura: 150
+        case .ixora: 45
+        case .hibiscus: 75
+        case .bougainvillea: 110
+        case .prideOfIndia: 115
+        case .goldenShower: 130
+        case .kadam: 140
         case .glowshroom: 2
         case .spiderLily: 10
         case .flytrap: 40

@@ -102,7 +102,7 @@ final class Cat {
     private var clock: Timer?
 
     private var panel: NSPanel?
-    private let view = PixelView(size: size, label: "Fukutsu's cat")
+    private let view = PixelView(size: size, label: "Your companion")
     private var bubble: NSPanel?
     /// Where the bubble stays while the cat paces under it.
     private var post: CGFloat = 0
@@ -719,7 +719,7 @@ final class Cat {
         view.onDrag = { [weak self] by in self?.drag(by) }
         view.onDrop = { [weak self] in self?.drop() }
         view.onPoint = { [weak self] in self?.notice() }
-        view.setAccessibilityCustomActions([NSAccessibilityCustomAction(name: "Play with the cat") { [weak self] in
+        view.setAccessibilityCustomActions([NSAccessibilityCustomAction(name: "Play with your companion") { [weak self] in
             MainActor.assumeIsolated { self?.surprise() }
             return true
         }])
