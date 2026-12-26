@@ -1,8 +1,8 @@
-// Draws the cat losing his footing on a slope, by turning each cat's own running pictures.
+// Draws the cat losing his footing on a slope, from each cat's own running pictures.
 // Run from the project folder:
 //   swiftc Support/slip.swift -o build/slip && build/slip
-// Slip.png is 6 frames of 50 x 50, like the pack's, for a cat that faces right, up the slope:
-//   0 reared up, about to tip over; 1-5 on his back, head first down the slope, his paws still running
+// Slip.png is 2 frames of 50 x 50, like the pack's, for a cat that faces right, up the slope:
+//   0 flat on his belly, reaching out to hold on; 1 stretched out long as he slides down backward
 import AppKit
 
 /// The part of a frame that a cat draws in: rows 15 to 31, columns 10 to 39.
@@ -24,19 +24,10 @@ func load(_ path: String, _ frame: Int) -> Pixels {
     return ys.map { y in xs.map { all[y][$0] } }
 }
 
-/// A quarter turn backward: the head goes up.
-func turn(_ p: Pixels) -> Pixels { (0..<p[0].count).map { y in p.map { $0[$0.count - 1 - y] } } }
-
-/// Reared up, the tail would hold him off the floor. It is out of sight behind him.
-func tucked(_ p: Pixels) -> Pixels {
-    var out = p
-    while out.count > high || out.last!.filter({ $0 != nil }).count < 4 { out.removeLast() }
-    return out
-}
-
 for cat in 1...7 {
     let folder = "Support/Cat/\(cat)/"
-    let frames = [tucked(turn(load(folder + "Run.png", 7)))] + (3...7).map { turn(turn(load(folder + "Run.png", $0))) }
+    // Without the lowest rows, his legs, he lies on the floor.
+    let frames: [Pixels] = [load(folder + "Run.png", 4).dropLast(3), load(folder + "Run.png", 3).dropLast(2)]
     let c = CGContext(data: nil, width: frames.count * 50, height: 50, bitsPerComponent: 8, bytesPerRow: 0,
                       space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     for (i, frame) in frames.enumerated() {

@@ -18,7 +18,7 @@ enum CatClip: String {
     case run = "Run", sit = "Sit", rest = "Rest", sleep = "Sleep", stretch = "Stretch", walk = "Walk"
     /// The tail, the eyes and the paws while he stays where he is. Drawn by Support/calm.swift.
     case calm = "Calm"
-    /// Tipping over on a slope, and sliding down it on his back. Drawn by Support/slip.swift.
+    /// Losing his grip on a slope, and sliding down it on his belly. Drawn by Support/slip.swift.
     case slip = "Slip"
 
     /// The part of a frame that any cat draws in. The cat is in the middle of it.
@@ -131,10 +131,10 @@ final class Cat {
     private var slip: CGFloat = 0
     private var slipping = false
     private var dozing = false
-    /// He lost his footing, and is on his back.
+    /// He lost his grip, and is on his belly.
     private var fallen = false
-    /// Seconds he runs against the slope, and then rears up, before he is on his back.
-    private static let scramble = 0.4, tip = 0.12
+    /// Seconds he runs against the slope, his front slips down, and he reaches out.
+    private static let scramble = 0.4, trip = 0.15, reach = 0.3
     private let motion = Motion()
     /// How far the Mac leans to the right, and whether he has stopped caring until it is level again.
     private var lean = 0.0
@@ -502,10 +502,9 @@ final class Cat {
             (slip, slipping, began) = (0, false, now)
             yarn.hide()
             if fallen {
-                // Rolls over, gets up, and never fell.
+                // Gets up with a stretch, and never slipped.
                 fallen = false
-                facesLeft.toggle()
-                steps.insert(contentsOf: [.hold(.rest, 0.5...0.8), .once(.stretch)], at: 0)
+                steps.insert(contentsOf: [.hold(.rest, 0.3...0.6), .once(.stretch)], at: 0)
             }
             return false
         }
@@ -519,14 +518,14 @@ final class Cat {
             if abs(slip) < 120 { (slip, settled) = (0, true) }
         }
         // He runs against it, up the slope.
-        if pull != 0, !dozing, !fallen { facesLeft = pull > 0 }
+        if pull != 0, !dozing { facesLeft = pull > 0 }
         let t = now.timeIntervalSince(began)
         if !dozing, pull != 0, t > Self.scramble { fallen = true }
-        let clip: CatClip = dozing ? .sleep : fallen ? .slip : pull != 0 || abs(slip) > 240 ? .run : .stretch, frames = clip.frames(cat)
-        // Paws going like mad, also in the air; or out in front to brake.
+        let clip: CatClip = dozing ? .sleep : fallen ? (t < Self.scramble + Self.trip ? .stretch : .slip) : pull != 0 || abs(slip) > 240 ? .run : .stretch, frames = clip.frames(cat)
+        // Paws going like mad, or out in front to brake. On his belly he only holds on.
         let n = switch clip {
         case .run: Int(t * 24) % max(1, frames.count)
-        case .slip: t < Self.scramble + Self.tip ? 0 : 1 + Int(t * (pull != 0 ? 16 : 9)) % max(1, frames.count - 1)
+        case .slip: t < Self.scramble + Self.trip + Self.reach ? 0 : 1
         case .stretch: 5
         default: 0
         }
