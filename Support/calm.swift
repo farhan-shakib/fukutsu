@@ -63,11 +63,11 @@ func eyes(_ p: Pixels, _ look: Look, shut: Bool, side: Bool) -> Pixels {
     var out = p
     let row = (side ? look.sideRow : look.frontRow) - top
     if look.smug {
-        // Half shut, the gold is covered. Shut, the lids come all the way down.
-        for (i, x) in (side ? look.side : look.front).enumerated() {
+        // Half shut, the pupils fade. Shut, the lids come all the way down.
+        for x in side ? look.side : look.front {
             for n in 0...1 {
-                out[row][x + n] = look.lid
-                if shut { out[row - 1][x + n] = i == 0 ? 0xdd9440 : 0x87838a }
+                out[row][x + n] = shut ? look.lid : mix(look.lid, 0xede7dc)
+                if shut { out[row - 1][x + n] = side ? 0xdd9440 : 0xede7dc }
             }
         }
         return out

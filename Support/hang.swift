@@ -53,8 +53,8 @@ func frame(_ cat:Int,sway:Double,pose:Int,tail:Double)->[UInt32?] {
   if cat==5, "MD".contains(ch), [4,5,6,7,11,12].contains(y), x<6+(y%2) { return 0xc3bab2 }
   if cat==6, "MD".contains(ch), y>2, y%3==0 || (y%3==1 && x%3==0) { return 0x4f4f4f }
   if cat==6, "FT".contains(ch), y%3==1 { return 0x4f4f4f }
-  if cat==7, "M".contains(ch), 3...7 ~= y, x<6 { return 0x87838a }
-  if cat==7, "M".contains(ch), 9...14 ~= y, x<5 { return x<4 ? 0xdd9440 : 0xc27c30 }
+  if cat==7, "M".contains(ch), 2...6 ~= y, x<6 { return 0x87838a }
+  if cat==7, "M".contains(ch), 7...14 ~= y, x<5 { return x<4 ? 0xdd9440 : 0xc27c30 }
   return l.c[ch]! }
  func set(_ x:Int,_ y:Int,_ ch:Character) { let X=x+ox+lean(y); if X>=0,X<N,y>=0,y<H { px[y*N+X]=color(ch,x,y) } }
  func leg(_ hx:Int,_ hy:Int,_ pts:[(Int,Int)],_ c:Character,_ p:Character) { for (i,q) in pts.enumerated() { let e=i==pts.count-1; set(hx+q.0,hy+q.1,e ? p:c); set(hx+q.0+1,hy+q.1,e ? p:c) } }

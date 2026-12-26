@@ -37,21 +37,21 @@ func color(_ patch: Patch, over c: UInt32) -> UInt32 {
     }
 }
 
-/// Heavy lids, a glance to the side and a crooked smirk. Seen from the front, the head is a little wider for it.
+/// Heavy lids, a glance to the side and a small crooked smile. Seen from the front, the head is a little wider for it.
 func smug(_ out: inout Pixels, _ clip: String, _ f: Int, _ ear: (x: Int, y: Int), eye: (x: Int, y: Int)?) {
     let key: [Character: UInt32] = [
-        "O": 0xdd9440, "Y": 0x87838a, "W": 0xede7dc, "w": 0xd9d1c4, "s": 0xc6bdaf, "p": 0xe0b3a6,
-        "L": 0x4a3f2c, "E": 0xd8b23a, "K": 0x3d3a2a, "N": 0xd98d86, "M": 0xa0665c,
+        "O": 0xdd9440, "Y": 0x87838a, "W": 0xede7dc, "w": 0xd9d1c4, "s": 0xc6bdaf, 
+        "L": 0x4a433c, "E": 0xffffff, "K": 0x26221f, "N": 0xd98d86, "M": 0xc4716c,
     ]
     func draw(_ x: Int, _ y: Int, _ rows: [String]) {
         for (j, r) in rows.enumerated() { for (i, c) in r.enumerated() where c != " " { out[y + j][x + i] = key[c] } }
     }
-    let brow = [" s   s ", " sp ps ", "wOOWYYw", "OOOWYYY", "OLLWLLY", "WEKWEKW"]
+    let brow = [" s   s ", "sW   Ws", "wOOOYYw", "wOOOYYw", "WLLWLLW", "WEKWEKW"]
     switch clip {
     case "Sit": draw(ear.x - 1, ear.y - 1, brow + ["wWWNWWw", "wWWWWMw", " sWMMs "])
     // The tongue and the paw are left as they are.
     case "LickPaw", "LickLeg": draw(ear.x - 1, ear.y - 1, brow + (f == 0 || f == 4 ? ["wWWNWWw", "wWWWWMw"] : ["w     w"]))
-    case "Itch": draw(ear.x - 1, ear.y - 1, [" s   s ", " sp ps ", " OOWYY ", " OOWYY "])
+    case "Itch": draw(ear.x - 1, ear.y - 1, [" s   s ", " W   W ", " OOOYY ", " OOOYY "])
     default:
         if clip != "Sleep" { out[ear.y][ear.x] = key["s"] }
         guard let eye else { return }
@@ -70,7 +70,7 @@ func paint(_ clip: String, _ f: Int, _ p: Pixels, _ siamese: Pixels?) -> Pixels 
     if front {
         // Turned to us, only the edge of the back shows.
         if clip == "Sit" || clip == "LickPaw" {
-            for (y, wide) in [(24, 1), (25, 2), (27, 2), (28, 3), (29, 2)] {
+            for (y, wide) in [(24, 1), (25, 2), (26, 2), (27, 2), (28, 3), (29, 2)] {
                 if let x = (0..<50).first(where: { p[y][$0] != nil }) { for n in 0..<wide { put(x + n, y, y < 26 ? .gray : .orange) } }
             }
         }
@@ -79,8 +79,8 @@ func paint(_ clip: String, _ f: Int, _ p: Pixels, _ siamese: Pixels?) -> Pixels 
     } else {
         // The forehead, between the ear and the eye.
         let tip = clip == "Meow" && f > 0 ? ears.filter { $0.y <= ears[0].y + 1 }.map(\.x).max()! - 1 : ears[0].x, top = ears[0].y
-        for x in tip...tip + 1 { put(x, top + 1, .orange) }
-        put(tip - 1, top + 1, .gray); put(tip - 1, top + 2, .orange)
+        for x in tip - 1...tip { put(x, top + 1, .orange) }
+        put(tip + 1, top + 1, .gray); put(tip - 1, top + 2, .orange)
     }
     if let s = siamese, !front {
         // Along the back, from the rump to the neck.
@@ -91,8 +91,10 @@ func paint(_ clip: String, _ f: Int, _ p: Pixels, _ siamese: Pixels?) -> Pixels 
             for x in rump..<neck {
                 guard let y0 = (0..<50).first(where: { s[$0][x] != nil && s[$0][x] != 0x5d5b5b && p[$0][x] != nil }) else { continue }
                 let t = Double(x - rump) / Double(long)
-                let deep = t < 0.45 ? (t < 0.1 || t > 0.36 ? 2 : 3) : t > 0.55 && t < 0.95 ? (t < 0.64 || t > 0.85 ? 2 : 3) : 0
-                for y in y0..<y0 + deep where s[y][x] == 0xc2c2c2 || s[y][x] == 0xd5d5d5 { put(x, y, t < 0.45 ? .orange : .gray) }
+                // Lying down, there is less of it to see.
+                let high = (y0..<50).filter { p[$0][x] != nil }.count
+                let deep = high < 5 ? (t > 0.92 ? 0 : 2) : t > 0.92 ? 0 : t < 0.1 || t > 0.82 ? 2 : 4
+                for y in y0..<y0 + deep where s[y][x] == 0xc2c2c2 || s[y][x] == 0xd5d5d5 { put(x, y, t < 0.55 ? .orange : .gray) }
             }
         }
     }
