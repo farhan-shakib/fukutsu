@@ -117,6 +117,7 @@ struct RootView: View {
         .onChange(of: store.showAbout, initial: true) { _, show in
             if show { page = .about; store.showAbout = false }
         }
+        .onChange(of: store.resets) { page = .home }
         .onChange(of: store.choosePlant, initial: true) { _, choose in
             guard choose else { return }
             (settingsTab, toPlants, page, store.choosePlant) = (.mascot, true, .settings, false)

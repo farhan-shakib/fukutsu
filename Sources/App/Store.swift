@@ -7,6 +7,8 @@ final class Store: ObservableObject {
     @Published var showAbout = false
     /// Set to choose a plant; the window then turns to the plants in Settings.
     @Published var choosePlant = false
+    /// Goes up with every factory reset; the window then turns to Home.
+    @Published private(set) var resets = 0
 
     @Published private(set) var data = AppData()
     var tasks: [TaskItem] { data.tasks }
@@ -173,7 +175,7 @@ final class Store: ObservableObject {
     func restore(from url: URL) {
         do {
             var next = try JSONDecoder().decode(AppData.self, from: Data(contentsOf: url))
-            try Storage.copyBeforeRestore()
+            try Storage.keepCopy(before: "restore")
             next.settings = data.settings
             next.garden.keep(data.garden)
             data = next
@@ -182,6 +184,22 @@ final class Store: ObservableObject {
         } catch {
             problem = "That backup couldn't be restored, so nothing was changed. \(error.localizedDescription)"
         }
+    }
+
+    /// Back to how Fukutsu was when it was new. The current file is copied first, and backups are left alone.
+    func reset() {
+        do {
+            try Storage.keepCopy(before: "reset")
+        } catch {
+            problem = "Fukutsu couldn't be reset, so nothing was changed. \(error.localizedDescription)"
+            return
+        }
+        data = AppData()
+        (canSave, lastBackup, backupProblem) = (true, nil, nil)
+        changed()
+        for key in ["hideSidebar", "timetableWholeDay"] { UserDefaults.standard.removeObject(forKey: key) }
+        LoginItem.turnOff()
+        resets += 1
     }
 
     /// Any change to the data. Nothing is written when nothing changed.

@@ -1,6 +1,14 @@
 import SwiftUI
 import ServiceManagement
 
+enum LoginItem {
+    /// For a factory reset. A test run must not touch the real app's setting.
+    static func turnOff() {
+        guard !Storage.isTestRun, [.enabled, .requiresApproval].contains(SMAppService.mainApp.status) else { return }
+        try? SMAppService.mainApp.unregister()
+    }
+}
+
 /// The switch that opens the app at login. macOS keeps the setting, so it is read from there each time.
 struct LoginItemToggle: View {
     @State private var status = SMAppService.mainApp.status

@@ -40,11 +40,11 @@ enum Storage {
         return try enc.encode(data)
     }
 
-    /// Keeps a copy of the current file before a restore replaces it.
-    static func copyBeforeRestore() throws {
+    /// Keeps a copy of the current file before a "restore" or "reset" replaces it.
+    static func keepCopy(before what: String) throws {
         guard FileManager.default.fileExists(atPath: file.path) else { return }
         let stamp = Int(Date().timeIntervalSince1970)
-        try FileManager.default.copyItem(at: file, to: folder.appendingPathComponent("data-before-restore-\(stamp).json"))
+        try FileManager.default.copyItem(at: file, to: folder.appendingPathComponent("data-before-\(what)-\(stamp).json"))
     }
 
     /// Moves an unreadable file aside so that it is never overwritten.

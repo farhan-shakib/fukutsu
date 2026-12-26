@@ -322,6 +322,11 @@ do {
     var d = AppData(tasks: [c, n, s, w, b, noted, mt], groups: [g1]); d.todos = td.todos; d.paused = pd.paused
     try Storage.save(d)
     check(try Storage.load() == d, "save and load round trip")
+    try Storage.keepCopy(before: "reset")
+    try Storage.save(AppData())
+    let copy = try FileManager.default.contentsOfDirectory(at: Storage.folder, includingPropertiesForKeys: nil).first { $0.lastPathComponent.hasPrefix("data-before-reset-") }
+    check(try Storage.load() == AppData() && JSONDecoder().decode(AppData.self, from: Data(contentsOf: copy!)) == d, "a reset keeps a copy of everything")
+    try Storage.save(d)
     let bf = Storage.folder.appendingPathComponent("backups")
     try FileManager.default.createDirectory(at: bf, withIntermediateDirectories: true)
     try Data("mine".utf8).write(to: bf.appendingPathComponent("aaa my notes.json"))

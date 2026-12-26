@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @EnvironmentObject private var store: Store
     @State private var restoring: URL?
+    @State private var resetting = false
     @Binding var tab: Tab
     /// Starts at the plants, for whoever comes to choose one.
     let toPlants: Bool
@@ -101,16 +102,14 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var mascot: some View {
-        part("Cat") {
+        part("Cat", help: CatHelp()) {
             Toggle("Show the cat", isOn: Binding(
                 get: { store.data.settings.showCat == true },
                 set: { on in store.arrange { $0.settings.showCat = on ? true : nil } }))
                 .toggleStyle(.switch).controlSize(.small)
-            Text("It lives at the bottom of your screen, wakes up as you tick things off, and tells you when a task is due.")
-                .foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
             CatPicker().off(store.data.settings.showCat != true, fade: 1)
         }
-        part("Plants") {
+        part("Plants", help: PlantHelp()) {
             Toggle("Show plants", isOn: Binding(
                 get: { store.data.settings.hidePlants != true },
                 set: { [today = store.today] on in store.arrange { $0.showPlants(on, today: today) } }))
@@ -119,15 +118,13 @@ struct SettingsView: View {
                 get: { store.data.settings.hideHomePlant != true },
                 set: { on in store.arrange { $0.settings.hideHomePlant = on ? nil : true } }))
                 .toggleStyle(.switch).controlSize(.small).disabled(store.data.settings.hidePlants == true)
-            Text("Deploy one, and it grows a day whenever you finish something, or two when you finish everything. It never shrinks, and keeps its days when you return it. Drag it by its pot.")
-                .foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
             PlantPicker().off(store.data.settings.hidePlants == true)
         }
     }
 
-    private var backup: some View {
+    @ViewBuilder private var backup: some View {
         let folder = store.data.settings.backupFolder
-        return VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
             Text(folder.map { "A copy is saved every day you use Fukutsu in \(($0 as NSString).abbreviatingWithTildeInPath). The newest 30 are kept." }
                  ?? "Backup is off. Choose a folder to save a copy there every day you use Fukutsu. A folder in iCloud Drive or on another disk also protects you if this Mac is lost.")
                 .fixedSize(horizontal: false, vertical: true)
@@ -146,11 +143,23 @@ struct SettingsView: View {
                 Button("Restore…", action: pickBackup)
             }
         }
+        part("Factory reset") {
+            Text("Erases your tasks, history, plants and settings, and starts Fukutsu as new. Backups you saved are kept.")
+                .foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+            Button { resetting = true } label: { Text("Reset Fukutsu…").foregroundStyle(Color.brand) }
+                .confirmationDialog("Erase everything in Fukutsu?", isPresented: $resetting) {
+                    Button("Erase Everything", role: .destructive) { store.reset() }
+                } message: { Text("Your tasks, history, plants and settings are erased. A copy of them is kept in Fukutsu's data folder, and backups you saved are left alone.") }
+        }
     }
 
-    private func part(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
+    private func part(_ title: String, help: (some View)? = EmptyView?.none, @ViewBuilder _ content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.system(size: 14, weight: .bold)).id(title)
+            HStack(spacing: 6) {
+                Text(title).font(.system(size: 14, weight: .bold))
+                if let help { HelpButton(title: title) { help } }
+            }
+            .id(title)
             Rectangle().fill(Color.hairline).frame(height: 1)
             content()
         }
