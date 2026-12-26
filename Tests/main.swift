@@ -316,6 +316,21 @@ check(!asked.needsNextPlant, "nor when all of them have bloomed")
 check(AppData().settings.hidePlants == nil && AppData().settings.hideHomePlant == nil && AppData().plant == nil, "plants are on at first, with none out")
 check(GardenPlan.isNight(1080) && GardenPlan.isNight(359) && !GardenPlan.isNight(360) && !GardenPlan.isNight(1079), "night is from 18:00 to 6:00")
 
+do {
+    /// The pushes from these angles, one every `step` seconds.
+    func pushes(_ angles: [Int], step: Double = 0.05) -> [Double] {
+        var t = Tilt()
+        return angles.enumerated().compactMap { t.add($0.element, at: Double($0.offset) * step) }
+    }
+    check(pushes(Array(repeating: 110, count: 40)).isEmpty && pushes([110, 111, 110, 109, 110, 111]).isEmpty, "a still screen doesn't slide the cat")
+    check(pushes((0..<40).map { 100 + $0 / 4 }).isEmpty, "nor does a slow adjustment")
+    check(pushes([100, 102, 105, 108]).first.map { $0 > 0 } == true && pushes([108, 105, 102, 100]).first.map { $0 < 0 } == true, "a quick tilt does, either way")
+    check(pushes([100, 104, 108, 112, 116, 120, 124]).count > 1, "a longer tilt keeps pushing")
+    check(pushes([100, 110], step: 0.25).count == 1, "also when it is only looked at four times a second")
+    check(pushes([110, 60], step: 30).isEmpty && pushes([14, 8, 0, 9, 18]).isEmpty, "waking up or shutting the lid doesn't count")
+    check(Tilt.push(10) == 280 && Tilt.push(-40) == -560 && Tilt.push(500) == 900, "a harder tilt slides him further, up to a limit")
+}
+
 setenv("TODO_DATA_DIR", NSTemporaryDirectory() + "todo-test-\(UUID().uuidString)", 1)
 do {
     check(try Storage.load() == nil, "no file loads as nothing")

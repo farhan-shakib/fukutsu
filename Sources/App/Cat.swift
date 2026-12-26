@@ -125,6 +125,11 @@ final class Cat {
     private var spot = CGPoint.zero
     private var fall: CGFloat = 0
     private var leaping = false
+    /// Sliding after a tilt of the screen: how fast to the right, and whether he sleeps through it.
+    private var slip: CGFloat = 0
+    private var slipping = false
+    private var dozing = false
+    private let hinge = Hinge()
     private var held = false
     /// The hand that holds it, and how fast that moves sideways.
     private var hand = CGPoint.zero
@@ -163,6 +168,7 @@ final class Cat {
         RunLoop.main.add(c, forMode: .common)
         clock = c
         plant.onBloom = { [weak self] in self?.admire() }
+        hinge.onTilt = { [weak self] in self?.tilted($0) }
         look()
     }
 
@@ -433,6 +439,55 @@ final class Cat {
         }
     }
 
+    // MARK: Sliding
+
+    /// The screen was tilted quickly. Another tilt on the way adds to it.
+    private func tilted(_ speed: Double) {
+        guard panel != nil, !held, !busy, !leaping, item == nil, spot.y <= floor + 0.5,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        slip = max(-900, min(900, slip + CGFloat(Tilt.push(speed))))
+        if !slipping {
+            slipping = true
+            dozing = steps.first?.clip == .sleep
+            button.hide()
+            sign.hide()
+            if panel?.level != .cat { panel?.level = .cat }
+            // He runs against it.
+            if !dozing { facesLeft = slip > 0 }
+            // Then he looks at you, or washes as if nothing had happened.
+            steps = dozing ? [.hold(.sleep, 60...180), .once(.stretch)]
+                : [.hold(.idle, 0.3...0.6), .hold(.sit, 1...1.8), blink()] + (Bool.random() ? [.once(.lickPaw, times: 3, speed: 6)] : [.hold(.sit, 1...2)])
+            started = false
+            began = Date()
+            last = began
+        }
+        tick()
+    }
+
+    /// Whether he is still going.
+    private func slide(_ passed: Double, _ now: Date) -> Bool {
+        let brake = 700 * CGFloat(passed)
+        guard abs(slip) > brake, let area, let f = screen?.visibleFrame else {
+            (slip, slipping, began) = (0, false, now)
+            yarn.hide()
+            return false
+        }
+        slip -= slip < 0 ? -brake : brake
+        yarn.slide(slip * CGFloat(passed) * 1.2, within: f)
+        spot.x += slip * CGFloat(passed)
+        // Bumps into the edge of the screen.
+        if !area.contains(spot.x) {
+            spot.x = min(area.upperBound, max(area.lowerBound, spot.x))
+            slip *= -0.3
+        }
+        let clip: CatClip = dozing ? .sleep : abs(slip) > 240 ? .run : .stretch, frames = clip.frames(cat)
+        // Paws going like mad, and then out in front to brake.
+        let n = clip == .run ? Int(now.timeIntervalSince(began) * 24) % max(1, frames.count) : clip == .stretch ? 5 : 0
+        if frames.indices.contains(n) { view.show(frames[n], flipped: facesLeft) }
+        place()
+        return true
+    }
+
     // MARK: The button beside him
 
     /// Stops for the pointer, unless it only passes by, and shows the button.
@@ -440,7 +495,7 @@ final class Cat {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
             guard let self, let panel, let f = screen?.visibleFrame, panel.frame.contains(NSEvent.mouseLocation) else { return }
             // Not while he is on his way with a task.
-            guard !held, !button.shown, item == nil || bubble != nil else { return }
+            guard !held, !slipping, !button.shown, item == nil || bubble != nil else { return }
             button.show(beside: panel.frame, in: f)
             if !busy, item == nil, steps.first?.to != nil { act([.hold(.sit, 2...3)]) }
         }
@@ -528,6 +583,7 @@ final class Cat {
         }
         fall = 0
         if leaping { (leaping, began) = (false, now) }
+        if slipping, slide(passed, now) { return book(1.0 / 60) }
         if steps.isEmpty { (steps, began, started, busy) = (pass(), now, false, false) }
         if !started { return begin(steps[0]) }
         let step = steps[0], all = step.clip.frames(cat)
@@ -622,6 +678,7 @@ final class Cat {
         panel = NSPanel.floating(view)
         place()
         panel?.orderFrontRegardless()
+        hinge.start()
     }
 
     private func leave() {
@@ -631,7 +688,8 @@ final class Cat {
         sign.hide()
         yarn.hide()
         button.hide()
-        leaping = false
+        hinge.stop()
+        (leaping, slipping, slip) = (false, false, 0)
         panel?.orderOut(nil)
         if held { NSCursor.arrow.set() }
         view.setFrameSize(Self.size)
@@ -642,7 +700,7 @@ final class Cat {
 
     private func grab(_ at: CGPoint) {
         held = true
-        leaping = false
+        (leaping, slipping, slip) = (false, false, 0)
         yarn.hide()
         button.hide()
         panel?.level = .cat

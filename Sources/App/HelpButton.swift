@@ -27,6 +27,7 @@ struct CatHelp: View {
         HelpLine("heart", "It is happy about every task you finish, and most of all about a finished day.")
         HelpLine("pawprint", "Point at it, and press the button beside it to see what it does.")
         HelpLine("hand.raised", "Pick it up with the mouse to move it.")
+        if Hinge.exists { HelpLine("laptopcomputer", "Tilt the screen quickly, and it slides.") }
     }
 }
 
