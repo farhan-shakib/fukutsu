@@ -16,6 +16,8 @@ struct Look {
     var front: [Int], frontRow: Int, side: [Int], sideRow: Int
     /// The columns of the near front leg.
     var near: ClosedRange<Int>
+    /// The seventh cat's eyes are two wide, with a lid above them.
+    var smug = false
 }
 let looks = [
     Look(lid: 0x5f4710, front: [16, 18], frontRow: 19, side: [23], sideRow: 21, near: 21...22),
@@ -24,7 +26,7 @@ let looks = [
     Look(lid: 0x3e3c3c, front: [17, 19], frontRow: 20, side: [23], sideRow: 20, near: 21...22),
     Look(lid: 0x5c5c5c, front: [17, 19], frontRow: 19, side: [20, 22], sideRow: 22, near: 20...22),
     Look(lid: 0x3c3c3c, front: [16, 18], frontRow: 19, side: [23], sideRow: 21, near: 21...22),
-    Look(lid: 0x5e574c, front: [16, 18], frontRow: 19, side: [23], sideRow: 21, near: 21...22),
+    Look(lid: 0x4a3f2c, front: [15, 18], frontRow: 20, side: [22], sideRow: 21, near: 21...22, smug: true),
 ]
 
 func load(_ path: String, _ frame: Int) -> Pixels {
@@ -60,6 +62,16 @@ func tail(_ p: Pixels, _ up: Int, lying: UInt32? = nil) -> Pixels {
 func eyes(_ p: Pixels, _ look: Look, shut: Bool, side: Bool) -> Pixels {
     var out = p
     let row = (side ? look.sideRow : look.frontRow) - top
+    if look.smug {
+        // Half shut, the gold is covered. Shut, the lids come all the way down.
+        for (i, x) in (side ? look.side : look.front).enumerated() {
+            for n in 0...1 {
+                out[row][x + n] = look.lid
+                if shut { out[row - 1][x + n] = i == 0 ? 0xdd9440 : 0x87838a }
+            }
+        }
+        return out
+    }
     for (i, x) in (side ? look.side : look.front).enumerated() {
         guard shut else { out[row][x] = mix(p[row][x]!, look.lid); continue }
         let end = x + (i == 0 ? -1 : 1), fur = p[row][end]!

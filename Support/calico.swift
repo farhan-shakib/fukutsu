@@ -1,4 +1,5 @@
-// Paints the seventh cat, white with orange and gray patches, over the movements of the first.
+// Paints the seventh cat over the movements of the first: white, with orange and gray on the forehead
+// and the back only, and a smug face.
 // Its outline is the first cat's; the third one's colors tell the back and the tail from the legs.
 // Run from the project folder, before hang.swift and calm.swift:
 //   swiftc Support/calico.swift -o build/calico && build/calico
@@ -36,6 +37,29 @@ func color(_ patch: Patch, over c: UInt32) -> UInt32 {
     }
 }
 
+/// Heavy lids, a glance to the side and a crooked smirk. Seen from the front, the head is a little wider for it.
+func smug(_ out: inout Pixels, _ clip: String, _ f: Int, _ ear: (x: Int, y: Int), eye: (x: Int, y: Int)?) {
+    let key: [Character: UInt32] = [
+        "O": 0xdd9440, "Y": 0x87838a, "W": 0xede7dc, "w": 0xd9d1c4, "s": 0xc6bdaf, "p": 0xe0b3a6,
+        "L": 0x4a3f2c, "E": 0xd8b23a, "K": 0x3d3a2a, "N": 0xd98d86, "M": 0xa0665c,
+    ]
+    func draw(_ x: Int, _ y: Int, _ rows: [String]) {
+        for (j, r) in rows.enumerated() { for (i, c) in r.enumerated() where c != " " { out[y + j][x + i] = key[c] } }
+    }
+    let brow = [" s   s ", " sp ps ", "wOOWYYw", "OOOWYYY", "OLLWLLY", "WEKWEKW"]
+    switch clip {
+    case "Sit": draw(ear.x - 1, ear.y - 1, brow + ["wWWNWWw", "wWWWWMw", " sWMMs "])
+    // The tongue and the paw are left as they are.
+    case "LickPaw", "LickLeg": draw(ear.x - 1, ear.y - 1, brow + (f == 0 || f == 4 ? ["wWWNWWw", "wWWWWMw"] : ["w     w"]))
+    case "Itch": draw(ear.x - 1, ear.y - 1, [" s   s ", " sp ps ", " OOWYY ", " OOWYY "])
+    default:
+        if clip != "Sleep" { out[ear.y][ear.x] = key["s"] }
+        guard let eye else { return }
+        draw(eye.x - 1, eye.y - 1, ["LL", "EK"])
+        if clip != "Meow" || f == 0, out[eye.y + 2][eye.x] != nil { out[eye.y + 2][eye.x] = key["M"] }
+    }
+}
+
 func paint(_ clip: String, _ f: Int, _ p: Pixels, _ siamese: Pixels?) -> Pixels {
     var patch: [[Patch?]] = Array(repeating: Array(repeating: nil, count: 50), count: 50)
     func put(_ x: Int, _ y: Int, _ c: Patch) { if 0..<50 ~= x, 0..<50 ~= y { patch[y][x] = c } }
@@ -44,30 +68,22 @@ func paint(_ clip: String, _ f: Int, _ p: Pixels, _ siamese: Pixels?) -> Pixels 
     // LickLeg lifts a paw higher than the head.
     let ear = clip == "LickLeg" ? ears.first { $0.x == (f == 2 || f == 3 ? 25 : 24) }! : ears[0]
     if front {
-        // One ear and brow in each color, and white between them.
-        for y in 0...2 { for x in 0...1 { put(ear.x + x, ear.y + y, .orange) }; for x in 3...4 { put(ear.x + x, ear.y + y, .gray) } }
-        put(ear.x, ear.y + 3, .orange); put(ear.x + 4, ear.y + 3, .gray)
-        // The hip on one side, and the shoulder on the other.
-        if clip == "LickLeg" {
-            for y in 27...30 { for x in 29...31 + (y - 27) { put(x, y, .orange) } }
-            for (x, y) in [(21, 28), (22, 28), (20, 29), (21, 29), (22, 29), (20, 30), (21, 30)] { put(x, y, .gray) }
-        } else {
-            for (y, x) in [(27, 23...24), (28, 22...24), (29, 21...24), (30, 21...23)] { x.forEach { put($0, y, .orange) } }
-            for (y, x) in [(24, 29...30), (25, 29...30), (26, 29...30), (27, 30...30)] { x.forEach { put($0, y, .gray) } }
-            for x in 17...20 { put(x, 31, .gray) }
+        // Turned to us, only the edge of the back shows.
+        if clip == "Sit" || clip == "LickPaw" {
+            for (y, wide) in [(24, 1), (25, 2), (27, 2), (28, 3), (29, 2)] {
+                if let x = (0..<50).first(where: { p[y][$0] != nil }) { for n in 0..<wide { put(x + n, y, y < 26 ? .gray : .orange) } }
+            }
         }
     } else if clip == "Sleep" {
-        for (x, y) in [(32, 27), (32, 28), (33, 28), (31, 29), (32, 29)] { put(x, y, .orange) }
-        for (x, y) in [(35, 27), (35, 28), (36, 29), (35, 29)] { put(x, y, .gray) }
+        put(33, 28, .orange); put(34, 28, .gray)
     } else {
-        // From the side: an orange ear and brow, and gray down the neck.
-        let tip = clip == "Meow" && f > 0 ? ears.filter { $0.y <= ears[0].y + 1 }.map(\.x).max()! - 1 : ears[0].x
-        let top = ears[0].y
-        for y in top...top + 2 { for x in tip - 1...tip + (y == top + 2 ? 1 : 2) { put(x, y, .orange) } }
-        for y in top + 2...top + 4 { for x in tip - 4...tip - 2 { put(x, y, .gray) } }
+        // The forehead, between the ear and the eye.
+        let tip = clip == "Meow" && f > 0 ? ears.filter { $0.y <= ears[0].y + 1 }.map(\.x).max()! - 1 : ears[0].x, top = ears[0].y
+        for x in tip...tip + 1 { put(x, top + 1, .orange) }
+        put(tip - 1, top + 1, .gray); put(tip - 1, top + 2, .orange)
     }
     if let s = siamese, !front {
-        // The back, from the rump to the neck, as deep as each patch goes.
+        // Along the back, from the rump to the neck.
         let back = (0..<50).filter { x in (0..<50).contains { s[$0][x] == 0xc2c2c2 || s[$0][x] == 0xd5d5d5 } }
         let neck = clip == "Sleep" ? 30 : ears[0].x - 2
         if let rump = back.first {
@@ -75,14 +91,9 @@ func paint(_ clip: String, _ f: Int, _ p: Pixels, _ siamese: Pixels?) -> Pixels 
             for x in rump..<neck {
                 guard let y0 = (0..<50).first(where: { s[$0][x] != nil && s[$0][x] != 0x5d5b5b && p[$0][x] != nil }) else { continue }
                 let t = Double(x - rump) / Double(long)
-                let deep = t < 0.4 ? (t < 0.08 || t > 0.3 ? 2 : 4) : t > 0.62 ? (t < 0.72 ? 2 : 4) : 0
-                for y in y0..<y0 + deep where s[y][x] == 0xc2c2c2 || s[y][x] == 0xd5d5d5 { put(x, y, t < 0.4 ? .orange : .gray) }
+                let deep = t < 0.45 ? (t < 0.1 || t > 0.36 ? 2 : 3) : t > 0.55 && t < 0.95 ? (t < 0.64 || t > 0.85 ? 2 : 3) : 0
+                for y in y0..<y0 + deep where s[y][x] == 0xc2c2c2 || s[y][x] == 0xd5d5d5 { put(x, y, t < 0.45 ? .orange : .gray) }
             }
-        }
-        for y in 0..<50 { for x in 0..<50 where s[y][x] == 0x5d5b5b { put(x, y, .gray) } }
-        // The two cats' tails differ a little when running, so what is thin behind the rump is the tail too.
-        if clip == "Run", let rump = back.first {
-            for x in 0..<rump { let column = (0..<50).filter { p[$0][x] != nil }; if let y = column.first, column.count < 3 || y < 24 { put(x, y, .gray); put(x, y + 1, .gray) } }
         }
     }
     var out = p
@@ -90,6 +101,7 @@ func paint(_ clip: String, _ f: Int, _ p: Pixels, _ siamese: Pixels?) -> Pixels 
         guard let c = p[y][x] else { continue }
         if let k = patch[y][x], !plain.contains(c) { out[y][x] = color(k, over: c) } else { out[y][x] = white[c] ?? c }
     } }
+    smug(&out, clip, f, ear, eye: (0..<50).flatMap { y in (0..<50).compactMap { x in p[y][x] == 0x505121 ? (x: x, y: y) : nil } }.first)
     return out
 }
 
