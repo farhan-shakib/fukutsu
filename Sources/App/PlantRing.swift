@@ -3,9 +3,9 @@ import SwiftUI
 /// The plant that is out, on a card that stays in the corner of Home: a ring that fills as it grows, its name and its count.
 /// A click on the ring offers to replace or remove it. Without a plant, a plus sign to choose one.
 struct PlantRing: View {
-    static let height: CGFloat = 124
+    static let height: CGFloat = 96
     @EnvironmentObject private var store: Store
-    private let size: CGFloat = 100, line: CGFloat = 5.5
+    private let size: CGFloat = 72, line: CGFloat = 4.5
     @State private var open = false
 
     var body: some View {
@@ -23,7 +23,7 @@ struct PlantRing: View {
     private var empty: some View {
         Button(action: choose) {
             HStack(spacing: 13) {
-                Image(systemName: "plus").font(.system(size: 28, weight: .medium)).foregroundStyle(Color.brand)
+                Image(systemName: "plus").font(.system(size: 22, weight: .medium)).foregroundStyle(Color.brand)
                     .frame(width: size, height: size).background(track)
                 Text("Add a plant").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.ink)
             }
